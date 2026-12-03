@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.1 (2026-12-03)
+
+### Behoben
+- Ein Update ohne Browser-Anfrage (Konsole, Installer per CLI) trug bei leerer Liste der erlaubten IPs `0.0.0.0` ein. Ohne bekannte Adresse wird jetzt nichts eingetragen; ein so entstandener Eintrag wird beim Update entfernt.
+- Unbekannte Adressen (`0.0.0.0`) werden weder gesperrt noch als externe Meldung gezählt.
+
 ## 3.3.0 (2026-12-03)
 
 ### Wartung

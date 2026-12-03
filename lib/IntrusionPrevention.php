@@ -1038,7 +1038,7 @@ class IntrusionPrevention
     {
         try {
             $ip ??= ClientIp::get();
-            if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            if ($ip === '' || $ip === '0.0.0.0' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
                 return;
             }
             $severity = in_array($severity, ['low', 'medium', 'high', 'critical'], true) ? $severity : 'medium';
@@ -1860,6 +1860,10 @@ class IntrusionPrevention
     private static function insertBlock(string $ip, string $type, ?string $expiresAt, string $reason, string $level, string $source = 'auto'): void
     {
         try {
+            // Unbekannte Adresse (Konsole) nie eintragen
+            if ($ip === '' || $ip === '0.0.0.0' || $ip === '::') {
+                return;
+            }
             // Proxy/CDN nie sperren: dahinter stehen alle Besucher. Die Anfrage selbst wird trotzdem abgewiesen.
             if (ClientIp::isTrustedProxy($ip)) {
                 self::debugLog("IPS: not blocking trusted proxy {$ip} ({$reason})");

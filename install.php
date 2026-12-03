@@ -7,8 +7,19 @@ $addon = rex_addon::get('upkeep');
 
 // Eigene IP-Adresse automatisch in die erlaubte IP-Liste aufnehmen
 $currentIp = class_exists(\KLXM\Upkeep\ClientIp::class) ? \KLXM\Upkeep\ClientIp::get() : rex_server('REMOTE_ADDR', 'string', '');
-$currentIp = filter_var($currentIp, FILTER_VALIDATE_IP) ? $currentIp : '';
-$allowedIps = $addon->getConfig('allowed_ips', '');
+// Ohne REMOTE_ADDR (Konsole, Installer per CLI) liefert ClientIp 0.0.0.0 – dann nichts eintragen
+$currentIp = filter_var($currentIp, FILTER_VALIDATE_IP) && !in_array($currentIp, ['0.0.0.0', '::'], true) ? $currentIp : '';
+$allowedIps = (string) $addon->getConfig('allowed_ips', '');
+
+// Von Updates ohne REMOTE_ADDR eingetragenes 0.0.0.0 wieder entfernen
+if ('' !== $allowedIps && class_exists(\KLXM\Upkeep\ClientIp::class)) {
+    $entries = \KLXM\Upkeep\ClientIp::parseList($allowedIps);
+    $kept = array_values(array_filter($entries, static fn ($entry) => !in_array(trim((string) $entry), ['0.0.0.0', '::'], true)));
+    if (count($kept) !== count($entries)) {
+        $allowedIps = implode("\n", $kept);
+        $addon->setConfig('allowed_ips', $allowedIps);
+    }
+}
 
 if ($currentIp && $allowedIps === '') {
     $addon->setConfig('allowed_ips', $currentIp);
