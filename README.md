@@ -160,6 +160,29 @@ Geprüft wird unsichtbar und mit Punkten statt fester Regeln:
 
 Erreicht eine Einsendung die Schwelle, zeigt YForm eine neutrale Meldung und führt keine Aktionen aus: keine E-Mail, kein Speichern. Eindeutiger Spam wird dem IPS gemeldet. Die Stufe „Streng“ weist zusätzlich KI-Agenten und ferngesteuerte Browser ab.
 
+**Eigene Formulare (ohne YForm)** – etwa in Modulen oder anderen AddOns – nutzen denselben Schutz über zwei Aufrufe:
+
+```php
+use KLXM\Upkeep\FormProtection;
+
+// beim Absenden prüfen (vor dem Speichern bzw. Versand)
+if ('POST' === rex_request_method()) {
+    $check = FormProtection::check('kontakt', [rex_post('name', 'string'), rex_post('nachricht', 'string')]);
+    if (!$check['ok']) {
+        echo '<p class="error">' . rex_escape($check['message']) . '</p>';
+        // nicht speichern, nicht senden
+    }
+}
+
+// im Formular ausgeben (unsichtbar)
+echo '<form method="post">' . FormProtection::fields('kontakt') . ' … </form>';
+```
+
+Der zweite Parameter von `check()` sind die eingegebenen Texte für die Inhaltsprüfung. Ist der Formularschutz aus, das
+Formular unter „Ausgenommene Formulare“ eingetragen oder tritt ein Fehler auf, liefern beide Aufrufe nichts bzw. `ok`
+– das Formular funktioniert dann wie ohne Schutz. Abgewiesene Einsendungen erscheinen wie bei YForm unter
+Formulare > Abgewiesen. Ein Beispiel ist KLXM Restricted (Anfrageformular der Dateifreigaben).
+
 Einzelnes Formular ausnehmen:
 
 ```php

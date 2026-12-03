@@ -313,6 +313,71 @@ final class FormProtection
         }
     }
 
+    // ------------------------------------------------------------------ eigene Formulare (ohne YForm)
+
+    /**
+     * Schutzfelder für ein eigenes Formular (ohne YForm): unsichtbares Honeypot-Feld, signiertes Zeitsiegel,
+     * Proof-of-Work und Interaktionssignale. Im <form> ausgeben; beim Absenden check() aufrufen.
+     * Leer, wenn der Formularschutz aus ist, im Backend oder für ausgenommene Formulare.
+     *
+     *     echo \KLXM\Upkeep\FormProtection::fields('mein_formular');
+     */
+    public static function fields(string $formName): string
+    {
+        try {
+            if (!self::isActive() || !rex::isFrontend() || self::isExcluded($formName)) {
+                return '';
+            }
+
+            return self::renderFields($formName, self::honeypotName($formName, []), $formName, null);
+        } catch (Throwable $e) {
+            rex_logger::logException($e);
+
+            return '';
+        }
+    }
+
+    /**
+     * Prüft die Einsendung eines eigenen Formulars – dieselben Prüfungen wie bei YForm-Formularen. $texts sind die
+     * eingegebenen Texte für die Inhaltsprüfung (Links, Spam-Wörter). Bei Spam: protokolliert, ggf. dem IPS gemeldet,
+     * ok = false mit der neutralen Meldung aus den Einstellungen. Fehler im Schutz lassen die Einsendung durch.
+     *
+     *     $check = \KLXM\Upkeep\FormProtection::check('mein_formular', [$name, $nachricht]);
+     *     if (!$check['ok']) { echo $check['message']; return; }
+     *
+     * @param list<mixed> $texts
+     * @return array{ok: bool, message: string, score: int}
+     */
+    public static function check(string $formName, array $texts = []): array
+    {
+        try {
+            if (!self::isActive() || !rex::isFrontend() || self::isExcluded($formName)) {
+                return ['ok' => true, 'message' => '', 'score' => 0];
+            }
+            $result = self::evaluate($formName, self::honeypotName($formName, []));
+            $text = implode("\n", array_filter(array_map(static fn ($t): string => is_scalar($t) ? (string) $t : '', $texts), static fn (string $t): bool => '' !== trim($t)));
+            if ('' !== $text) {
+                foreach (self::checkContent($text) as $code => $points) {
+                    $result['reasons'][$code] = ($result['reasons'][$code] ?? 0) + $points;
+                }
+                $result['score'] = array_sum($result['reasons']);
+            }
+            if ($result['score'] >= self::threshold()) {
+                self::reject($formName, $result);
+
+                return ['ok' => false, 'message' => self::message(), 'score' => $result['score']];
+            }
+            // wie countSubmission(): nur angenommene Einsendungen zählen fürs Rate-Limit
+            Altcha::throttle('form', ClientIp::bucket(Altcha::clientIp()) . '|' . $formName, (int) self::config('rate_limit'), (int) self::config('rate_window'));
+
+            return ['ok' => true, 'message' => '', 'score' => $result['score']];
+        } catch (Throwable $e) {
+            rex_logger::logException($e); // fail open
+
+            return ['ok' => true, 'message' => '', 'score' => 0];
+        }
+    }
+
     public static function threshold(): int
     {
         return self::isStrict() ? (int) self::config('threshold_strict') : (int) self::config('threshold');

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.0 (2026-12-03)
+
+### Formularschutz
+- Neu: Schutz auch für eigene Formulare ohne YForm – `FormProtection::fields($formName)` gibt die unsichtbaren Schutzfelder aus, `FormProtection::check($formName, $texte)` prüft die Einsendung mit denselben Prüfungen (Honeypot, Zeitsiegel, Proof-of-Work, Interaktion, Bot-/KI-Erkennung, Inhalt, Rate-Limit). Abgewiesene Einsendungen werden protokolliert und ggf. dem IPS gemeldet. Erster Nutzer: Anfrageformular von KLXM Restricted.
+
 ## 3.3.2 (2026-12-03)
 
 ### Behoben
