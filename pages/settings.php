@@ -260,7 +260,7 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
             $text = is_array($value) ? implode("\n", $value) : (string) $value;
             $hint = $help($key);
             if (!empty($field['currentIp'])) {
-                $hint = trim($hint . ' ' . rex_i18n::rawMsg('upkeep_set_your_ip', (string) rex_server('REMOTE_ADDR', 'string', '')));
+                $hint = trim($hint . ' ' . rex_i18n::rawMsg('upkeep_set_your_ip', \KLXM\Upkeep\ClientIp::get()));
             }
             $html = Ui::row($label($key), '<textarea class="form-control upk-mono" rows="3" id="' . $id . '" name="' . rex_escape($key) . '"'
                 . (isset($field['placeholder']) ? ' placeholder="' . rex_escape($field['placeholder']) . '"' : '') . '>' . rex_escape($text) . '</textarea>', $hint, $id, '', true);
@@ -325,6 +325,10 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
 $content = '<div class="upk-settings-head">' . Ui::icon($def['icon'], $def['color'])
     . '<div><h2>' . rex_escape(rex_i18n::rawMsg('upkeep_set_section_' . $section)) . '</h2><p>' . rex_escape(rex_i18n::rawMsg('upkeep_set_section_' . $section . '_desc')) . '</p></div></div>';
 $content .= implode('', $messages);
+// Hinter einem nicht eingetragenen Proxy sieht Upkeep alle Besucher unter dessen Adresse und würde ihn sperren
+if (in_array($section, ['general', 'ips', 'maintenance'], true) && null !== ($proxyHint = \KLXM\Upkeep\ClientIp::untrustedProxyHint())) {
+    $content .= rex_view::warning(rex_escape(rex_i18n::rawMsg('upkeep_set_proxy_untrusted', $proxyHint['ip'], $proxyHint['header'])));
+}
 
 $content .= '<form method="post" action="' . $url($section) . '">' . $csrf->getHiddenField() . '<input type="hidden" name="upk_save" value="1">';
 foreach ($def['groups'] as $group) {

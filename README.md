@@ -36,7 +36,7 @@ Das Update übernimmt alle Einstellungen, Tabellen und Daten automatisch. Nach d
 | Rechte | `upkeep[frontend]` wird zu `upkeep[maintenance]`, `upkeep[security]` zu `upkeep[ips]`, `upkeep[forms]`, `upkeep[advisor]` und `upkeep[reporting]`. Bestehende Rollen werden angepasst. |
 | Menü-Schalter `*_enabled` | entfallen. Je Funktion gibt es einen Schalter unter Einstellungen > Allgemein; ausgeschaltet heißt jetzt wirklich aus. |
 | Captcha auf dem Sperrbildschirm | ersetzt durch ALTCHA (ohne Cookies, ohne Fremddienst). `ips_captcha_trust_duration` wird zu `ips_unlock_hours`. |
-| IP-Erkennung | nutzt nur noch `REMOTE_ADDR`. Hinter Load-Balancer, CDN oder Reverse-Proxy tragen Sie dessen Adressen unter Einstellungen > Allgemein > Vertrauenswürdige Proxys ein. |
+| IP-Erkennung | nutzt `REMOTE_ADDR`. Cloudflare, Imperva (Incapsula) und lokale Proxys (Loopback, private Netze, eigener Server) erkennt Upkeep seit 3.2.0 selbst. Andere Load-Balancer, CDNs oder Reverse-Proxys tragen Sie unter Einstellungen > Allgemein > Netzwerk > Vertrauenswürdige Proxys ein. Proxy-Adressen werden nie gesperrt. |
 | APIs | Token und Schlüssel bevorzugt im Header; Schalt-Aktionen der Wartungs-API nur per POST; die System-Health-API braucht immer einen Schlüssel. |
 
 ## Bedienung
@@ -277,7 +277,8 @@ rex_extension::register('UPKEEP_IPS_SCANNER_AGENTS', static function (rex_extens
 ### Klassen (Auswahl)
 
 - `KLXM\Upkeep\Upkeep::setMaintenance('frontend'|'backend'|'all_domains'|'domain:<name>', bool $active, string $source)`
-- `KLXM\Upkeep\ClientIp::get()` – Client-IP unter Berücksichtigung der vertrauenswürdigen Proxys
+- `KLXM\Upkeep\ClientIp::get()` – Client-IP unter Berücksichtigung der vertrauenswürdigen Proxys und bekannten CDNs
+- `KLXM\Upkeep\ClientIp::isTrustedProxy($ip)` – ist die Adresse ein vertrauenswürdiger Proxy bzw. ein bekanntes CDN?
 - `KLXM\Upkeep\IntrusionPrevention::reportExternalThreat(string $type, string $severity, string $details, ?string $ip = null)` – eigene Ereignisse an das IPS melden
 - `KLXM\Upkeep\FormProtection::getStats(int $days)` / `getRecent(int $limit)`
 - `KLXM\Upkeep\Storage::getReport()` / `refresh()`

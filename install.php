@@ -6,7 +6,7 @@
 $addon = rex_addon::get('upkeep');
 
 // Eigene IP-Adresse automatisch in die erlaubte IP-Liste aufnehmen
-$currentIp = rex_server('REMOTE_ADDR', 'string', '');
+$currentIp = class_exists(\KLXM\Upkeep\ClientIp::class) ? \KLXM\Upkeep\ClientIp::get() : rex_server('REMOTE_ADDR', 'string', '');
 $currentIp = filter_var($currentIp, FILTER_VALIDATE_IP) ? $currentIp : '';
 $allowedIps = $addon->getConfig('allowed_ips', '');
 
