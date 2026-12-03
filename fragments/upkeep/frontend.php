@@ -108,6 +108,18 @@ $languageSwitchLabel = (string) ($currentTexts['language_switch'] ?? 'Sprache wÃ
 
 $showPasswordForm = Upkeep::hasFrontendPassword();
 
+// Geplantes Ende der Wartung
+$backAt = Upkeep::getSchedule()['end'];
+$backAtText = '';
+if ($backAt > time()) {
+    $isGerman = str_starts_with(strtolower($currentLanguage), 'de');
+    $backAtDate = $isGerman ? date('d.m.Y, H:i', $backAt) . ' Uhr' : date('Y-m-d H:i', $backAt);
+    $customBackAt = trim((string) ($currentTexts['back_at'] ?? ''));
+    $backAtText = '' !== $customBackAt
+        ? str_replace('{0}', $backAtDate, $customBackAt)
+        : rex_i18n::rawMsgInLocale('upkeep_frontend_back_at', $isGerman ? 'de_de' : 'en_gb', $backAtDate);
+}
+
 // Fehlerzustand des Passwortformulars (nur nach einem POST)
 $passwordErrorState = Upkeep::getPasswordError();
 $passwordErrorText = '';
@@ -303,6 +315,13 @@ if ($passwordErrorState === 'locked') {
             opacity: 0;
             animation: slideInUp 0.6s ease 0.4s forwards;
         }
+
+        .maintenance-back-at {
+            font-weight: 600;
+            margin: -1rem 0 2rem;
+            opacity: 0;
+            animation: slideInUp 0.6s ease 0.5s forwards;
+        }
         
         .maintenance-icon {
             width: 80px;
@@ -462,6 +481,13 @@ if ($passwordErrorState === 'locked') {
             <div class="maintenance-message">
                 <?= nl2br(htmlspecialchars($message)) ?>
             </div>
+            <?php if ($backAtText !== ''): ?>
+            <p class="maintenance-back-at"><time datetime="<?= htmlspecialchars(date('c', $backAt)) ?>"><?= htmlspecialchars($backAtText) ?></time></p>
+            <script>
+                // Nach dem geplanten Ende neu laden (mit kleiner Streuung, damit nicht alle Besucher gleichzeitig kommen)
+                setTimeout(function () { window.location.reload(); }, Math.min(<?= (int) (($backAt - time()) * 1000) ?> + Math.floor(Math.random() * 30000), 2147483000));
+            </script>
+            <?php endif; ?>
             
             <?php if ($showPasswordForm): ?>
             <form class="maintenance-password-form" method="post">

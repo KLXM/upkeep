@@ -92,7 +92,7 @@ if ('post' === rex_request_method()) {
                         continue;
                     }
                     $entry = ['language_code' => $code];
-                    foreach (['language_name', 'title', 'message', 'password_label', 'password_button', 'language_switch'] as $f) {
+                    foreach (['language_name', 'title', 'message', 'password_label', 'password_button', 'language_switch', 'back_at'] as $f) {
                         $entry[$f] = trim((string) ($row[$f] ?? ''));
                     }
                     $clean[] = $entry;
@@ -311,7 +311,7 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
                     return '<div class="form-group' . ('textarea' === $type ? ' upk-lang-wide' : '') . '"><label for="' . $fid . '">' . rex_escape(rex_i18n::rawMsg('upkeep_set_lt_' . $name)) . '</label>' . $input . '</div>';
                 };
                 $title = $isNew ? rex_i18n::rawMsg('upkeep_set_lt_add') : (($row['language_name'] ?? '') ?: $row['language_code']) . ' (' . $row['language_code'] . ')';
-                $grid = '<div class="upk-lang-grid">' . $f('language_code') . $f('language_name') . $f('title') . $f('language_switch') . $f('message', 'textarea') . $f('password_label') . $f('password_button') . '</div>';
+                $grid = '<div class="upk-lang-grid">' . $f('language_code') . $f('language_name') . $f('title') . $f('language_switch') . $f('message', 'textarea') . $f('password_label') . $f('password_button') . $f('back_at') . '</div>';
                 $remove = $isNew ? '' : '<label class="checkbox-inline"><input type="checkbox" name="langtexts[' . $i . '][remove]" value="1"> ' . rex_escape(rex_i18n::rawMsg('upkeep_set_lt_remove')) . '</label>';
                 $html .= '<details class="upk-lang"><summary><strong>' . rex_escape($title) . '</strong></summary>' . $grid . $remove . '</details>';
             }

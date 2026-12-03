@@ -6,7 +6,11 @@ Zu finden unter Upkeep > Wartung (Reiter Status, Domains, Weiterleitungen) und U
 
 ## Website (Frontend)
 
-Ist die Wartung eingeschaltet, sehen Besucher die Wartungsseite mit HTTP 503 und `Retry-After` (wählbar: 403). Suchmaschinen erhalten so das richtige Signal. Zugang behalten:
+Ist die Wartung eingeschaltet, sehen Besucher die Wartungsseite mit HTTP 503 und `Retry-After` (wählbar: 403). Suchmaschinen erhalten so das richtige Signal.
+
+**Zeitplan:** Unter Upkeep > Wartung legen Sie optional „Wartung beginnt am“ und „Wartung endet am“ fest. Zum Beginn geht die Website von selbst in Wartung, zum Ende wieder online (geprüft bei jedem Seitenaufruf, kein Cronjob nötig). Mit Ende zeigt die Wartungsseite „Voraussichtlich wieder erreichbar: …“ (Text je Sprache unter „Texte“ anpassbar, `{0}` = Datum), lädt nach dem Ende selbst neu und sendet `Retry-After` bis zu diesem Zeitpunkt. Schalten Sie die Wartung vorher von Hand aus, entfällt das geplante Ende.
+
+Zugang behalten:
 
 - **Angemeldete Backend-Benutzer** (abschaltbar unter Einstellungen > Wartung > Zugang)
 - **Freigegebene IP-Adressen und Netze** (eine pro Zeile oder durch Komma getrennt, CIDR erlaubt). Achtung: Diese Adressen umgehen auch die Prüfungen des IPS – tragen Sie nur Adressen ein, denen Sie voll vertrauen.
@@ -83,9 +87,11 @@ rex_extension::register('UPKEEP_MAINTENANCE_CHANGED', static function (rex_exten
 ```bash
 php redaxo/bin/console upkeep:mode frontend on    # frontend|backend, on|off
 php redaxo/bin/console upkeep:mode backend off
+php redaxo/bin/console upkeep:mode frontend on --until="+2 hours"
+php redaxo/bin/console upkeep:mode frontend on --from="2026-12-24 18:00" --until="2026-12-24 22:00"
 ```
 
-Für geplante Wartungsfenster rufen Sie den Befehl aus einem Cronjob oder Deploy-Skript auf.
+`--from` und `--until` gibt es nur für `frontend on`; Zeitangaben versteht PHP (`strtotime`).
 
 ## Wartungs-API
 
@@ -102,7 +108,7 @@ curl -X POST -H "Authorization: Bearer <token>" \
   "https://example.org/index.php?rex-api-call=upkeep"
 ```
 
-Schalt-Aktionen: `set_frontend`, `set_backend`, `set_all_domains` und `set_domain` (zusätzlich `domain=example.org`). Der Parameter `status` ist `1` oder `0`. Antworten sind JSON mit `success`. Der Status liefert `frontend_active`, `backend_active` und `all_domains_locked`. Nach 10 fehlgeschlagenen Anmeldungen je IP in 10 Minuten antwortet die API mit HTTP 429; Schalt-Aktionen per GET mit 405.
+Schalt-Aktionen: `set_frontend`, `set_backend`, `set_all_domains` und `set_domain` (zusätzlich `domain=example.org`). Der Parameter `status` ist `1`/`0`, `true`/`false` oder `on`/`off`; fehlt er oder ist er ungültig, antwortet die API mit HTTP 400. `set_frontend` mit `status=1` nimmt optional `until` an (Unix-Zeit oder Datum wie `2026-12-24T22:00`): Die Wartung endet dann automatisch. Antworten sind JSON mit `success`. Der Status liefert `frontend_active`, `backend_active`, `all_domains_locked` sowie `frontend_start_at` und `frontend_end_at` (geplanter Beginn und geplantes Ende, sonst `null`). Nach 10 fehlgeschlagenen Anmeldungen je IP in 10 Minuten antwortet die API mit HTTP 429; Schalt-Aktionen per GET mit 405.
 
 ## Fehlersuche
 

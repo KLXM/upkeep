@@ -66,25 +66,41 @@ class rex_api_upkeep extends rex_api_function
                 $result['frontend_active'] = (bool) $addon->getConfig('frontend_active', false);
                 $result['backend_active'] = (bool) $addon->getConfig('backend_active', false);
                 $result['all_domains_locked'] = (bool) $addon->getConfig('all_domains_locked', false);
+                $schedule = Upkeep::getSchedule();
+                $result['frontend_start_at'] = $schedule['start'] > 0 ? date('c', $schedule['start']) : null;
+                $result['frontend_end_at'] = $schedule['end'] > 0 ? date('c', $schedule['end']) : null;
                 $result['success'] = true;
                 break;
 
             case 'set_frontend':
-                $status = rex_request('status', 'bool', false);
+                $status = $this->statusParam();
+                // Optional: automatisches Ende (Unix-Zeit oder Datum, z. B. 2026-12-24T22:00)
+                $untilRaw = trim(rex_request('until', 'string', ''));
+                $until = 0;
+                if ($untilRaw !== '') {
+                    $until = ctype_digit($untilRaw) ? (int) $untilRaw : (int) strtotime($untilRaw);
+                    if (!$status || $until <= time()) {
+                        $this->sendJsonResponse(['success' => false, 'error' => 'Invalid until (needs status=1 and a time in the future)'], 400);
+                    }
+                }
                 Upkeep::setMaintenance('frontend', $status, 'api');
+                if ($until > 0) {
+                    Upkeep::setSchedule(0, $until, 'api');
+                }
                 $result['frontend_active'] = $status;
+                $result['frontend_end_at'] = $until > 0 ? date('c', $until) : null;
                 $result['success'] = true;
                 break;
 
             case 'set_backend':
-                $status = rex_request('status', 'bool', false);
+                $status = $this->statusParam();
                 Upkeep::setMaintenance('backend', $status, 'api');
                 $result['backend_active'] = $status;
                 $result['success'] = true;
                 break;
 
             case 'set_all_domains':
-                $status = rex_request('status', 'bool', false);
+                $status = $this->statusParam();
                 Upkeep::setMaintenance('all_domains', $status, 'api');
                 $result['all_domains_locked'] = $status;
                 $result['success'] = true;
@@ -92,7 +108,7 @@ class rex_api_upkeep extends rex_api_function
 
             case 'set_domain':
                 $domain = rex_request('domain', 'string', '');
-                $status = rex_request('status', 'bool', false);
+                $status = $this->statusParam();
 
                 if ($domain === '' || !rex_addon::get('yrewrite')->isAvailable()) {
                     $this->sendJsonResponse(['success' => false, 'error' => 'Invalid domain or YRewrite not available'], 400);
@@ -119,6 +135,19 @@ class rex_api_upkeep extends rex_api_function
 
         $store->delete($ipKey);
         $this->sendJsonResponse($result);
+    }
+
+    /**
+     * Parameter "status": 1/0, true/false, on/off, yes/no. Fehlt er oder ist er ungültig: HTTP 400
+     * (ein reiner (bool)-Cast machte aus "false" oder "off" ein Einschalten).
+     */
+    private function statusParam(): bool
+    {
+        $value = filter_var(trim(rex_request('status', 'string', '')), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if (!is_bool($value) || '' === trim(rex_request('status', 'string', ''))) {
+            $this->sendJsonResponse(['success' => false, 'error' => 'Parameter status must be 1/0, true/false or on/off'], 400);
+        }
+        return $value;
     }
 
     /**

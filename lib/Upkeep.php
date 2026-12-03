@@ -5,11 +5,14 @@ namespace KLXM\Upkeep;
 use rex;
 use rex_addon;
 use rex_backend_login;
+use rex_config;
+use rex_dir;
 use rex_extension;
 use rex_extension_point;
 use rex_fragment;
 use rex_login;
 use rex_logger;
+use rex_path;
 use rex_response;
 use rex_sql;
 use rex_url;
@@ -361,6 +364,7 @@ class Upkeep
     public static function checkFrontend(): void
     {
         try {
+            self::applySchedule();
             if (!self::getConfig('frontend_active', false)) {
                 return;
             }
@@ -450,7 +454,9 @@ class Upkeep
         rex_response::cleanOutputBuffers();
         if (!headers_sent()) {
             http_response_code($httpStatusCode);
-            $retryAfter = (int) self::getConfig('retry_after', 0);
+            // Geplantes Ende: Suchmaschinen und Clients genau bis dahin vertrösten
+            $end = self::getSchedule()['end'];
+            $retryAfter = $end > time() ? $end - time() : (int) self::getConfig('retry_after', 0);
             if ($retryAfter > 0) {
                 header('Retry-After: ' . $retryAfter);
             }
@@ -528,6 +534,101 @@ class Upkeep
     }
 
     // ------------------------------------------------------------------
+    // Zeitplan für die Website-Wartung
+    // ------------------------------------------------------------------
+
+    /**
+     * Geplanter Beginn und geplantes Ende der Website-Wartung (Unix-Zeit, 0 = nicht gesetzt).
+     *
+     * @return array{start: int, end: int}
+     */
+    public static function getSchedule(): array
+    {
+        return [
+            'start' => max(0, (int) self::getConfig('maintenance_start_at', 0)),
+            'end' => max(0, (int) self::getConfig('maintenance_end_at', 0)),
+        ];
+    }
+
+    /**
+     * Setzt den Zeitplan. Ein Beginn in der Vergangenheit schaltet sofort ein.
+     *
+     * @return string|null Fehlercode (end_past, end_before_start) oder null
+     */
+    public static function setSchedule(int $start, int $end, string $source = 'backend'): ?string
+    {
+        $now = time();
+        if ($end > 0 && $end <= $now) {
+            return 'end_past';
+        }
+        if ($start > 0 && $end > 0 && $end <= $start) {
+            return 'end_before_start';
+        }
+        $addon = self::getAddon();
+        $addon->setConfig('maintenance_start_at', max(0, $start));
+        $addon->setConfig('maintenance_end_at', max(0, $end));
+        self::applySchedule($source);
+        return null;
+    }
+
+    /**
+     * Schaltet die Website-Wartung nach Zeitplan ein bzw. aus. Läuft bei jeder Frontend-Anfrage
+     * (zwei Konfigurationswerte, kein Datenbankzugriff), bis ein Zeitpunkt erreicht ist.
+     */
+    public static function applySchedule(string $source = 'schedule'): void
+    {
+        $schedule = self::getSchedule();
+        $now = time();
+        $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
+        $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
+        if (!$startDue && !$endDue) {
+            return;
+        }
+
+        // Nur eine Anfrage schaltet um (sonst mehrfache Benachrichtigungen bei gleichzeitigen Aufrufen)
+        $lockFile = rex_path::addonData('upkeep', 'store/schedule.lock');
+        $handle = null;
+        try {
+            if (!is_dir(dirname($lockFile))) {
+                rex_dir::create(dirname($lockFile));
+            }
+            $handle = @fopen($lockFile, 'c');
+            if ($handle === false || !flock($handle, LOCK_EX | LOCK_NB)) {
+                return;
+            }
+            // Stand anderer Anfragen übernehmen; eigene, noch offene Änderungen vorher sichern
+            rex_config::save();
+            rex_config::refresh();
+            $schedule = self::getSchedule();
+            $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
+            $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
+            $addon = self::getAddon();
+
+            if ($startDue) {
+                $addon->setConfig('maintenance_start_at', 0);
+                // Zeitfenster schon ganz vorbei (keine Anfrage dazwischen): nicht mehr einschalten
+                if (!$endDue) {
+                    self::setMaintenance('frontend', true, $source);
+                }
+            }
+            if ($endDue) {
+                $addon->setConfig('maintenance_end_at', 0);
+                if (!$startDue) {
+                    self::setMaintenance('frontend', false, $source);
+                }
+            }
+            rex_config::save();
+        } catch (Throwable $e) {
+            rex_logger::logException($e);
+        } finally {
+            if (is_resource($handle)) {
+                flock($handle, LOCK_UN);
+                fclose($handle);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Wartungsstatus setzen
     // ------------------------------------------------------------------
 
@@ -569,6 +670,10 @@ class Upkeep
                 return false;
             }
             $addon->setConfig($key, $active ? 1 : 0);
+            // Website-Wartung beendet: ein noch offenes geplantes Ende ist erledigt
+            if ('frontend' === $area && !$active && 'schedule' !== $source) {
+                $addon->setConfig('maintenance_end_at', 0);
+            }
         }
 
         self::fireMaintenanceChanged($area, $active, $source);

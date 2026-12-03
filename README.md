@@ -66,6 +66,7 @@ Alle Einstellungen liegen an einer Stelle (Upkeep > Einstellungen, nur Admins) �
 ### Wartung
 
 - **Website (Frontend):** Besucher sehen die Wartungsseite (HTTP 503 mit `Retry-After`, wählbar 403). Zugang behalten: angemeldete Backend-Benutzer (abschaltbar), freigegebene IP-Adressen und Netze, Besucher mit dem Passwort, Aufrufe mit dem geheimen Umgehungs-Link.
+- **Zeitplan:** Unter Wartung lässt sich ein Beginn und/oder ein Ende festlegen. Die Website geht dann von selbst in Wartung bzw. wieder online. Die Wartungsseite zeigt das geplante Ende („Voraussichtlich wieder erreichbar“), lädt danach selbst neu und meldet es Suchmaschinen als `Retry-After`.
 - **Backend:** Nur Admins können sich anmelden. Admins, die als Redakteur angemeldet sind, sehen einen Hinweis.
 - **Domains:** Mit YRewrite einzelne Domains oder alle sperren.
 - Die Wartungsseite ist mehrsprachig; Texte je Sprache pflegen Sie unter Einstellungen > Wartung.
@@ -200,6 +201,7 @@ Einstellungen, Backend-Sperre, die Schutz-Statistik und das Übernehmen von Empf
 
 ```bash
 php redaxo/bin/console upkeep:mode frontend on        # frontend|backend, on|off
+php redaxo/bin/console upkeep:mode frontend on --until="+2 hours"   # Wartung mit automatischem Ende (--from: geplanter Beginn)
 php redaxo/bin/console upkeep:security:scan           # Empfehlungen aktualisieren
 php redaxo/bin/console upkeep:storage                 # Speicherübersicht berechnen (--json)
 php redaxo/bin/console upkeep:ips:cleanup             # alte IPS-Daten bereinigen
@@ -207,7 +209,7 @@ php redaxo/bin/console upkeep:ips:unblock 1.2.3.4        # Notausgang: Sperre au
 php redaxo/bin/console upkeep:mail-reporting:send-bundle --interval=3600
 ```
 
-Cronjob-Typen (AddOn Cronjob): „Upkeep IPS: Bereinigung veralteter Sicherheitsdaten“ (optional mit Aktualisierung der Länder-Datenbank), „Upkeep: Empfehlungen aktualisieren“, „Upkeep: Speicherbelegung berechnen“.
+Cronjob-Typen (AddOn Cronjob): „Upkeep IPS: Bereinigung veralteter Sicherheitsdaten“ (optional mit Aktualisierung der Länder-Datenbank; lädt außerdem wöchentlich die Adresslisten der bekannten CDNs), „Upkeep: Empfehlungen aktualisieren“, „Upkeep: Speicherbelegung berechnen“, „Upkeep Berichte: Sammelbericht und täglichen Statusbericht versenden“ (nötig für Sammelberichte).
 
 ## Schnittstellen
 

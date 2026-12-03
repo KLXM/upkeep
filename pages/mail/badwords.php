@@ -74,13 +74,7 @@ if ($hasAction) {
             $messages[] = rex_view::error(rex_escape($error));
             $editId = $id;
         } elseif ($id > 0) {
-            if (MailSecurityFilter::updateBadword($id, $formData['pattern'], $formData['description'], $formData['category'], $formData['severity'], $formData['status'])) {
-                // is_regex wird von updateBadword nicht gesetzt
-                try {
-                    rex_sql::factory()->setQuery('UPDATE ' . $table . ' SET is_regex = ? WHERE id = ? AND is_editable = 1', [$formData['is_regex'] ? 1 : 0, $id]);
-                } catch (rex_sql_exception $e) {
-                    rex_logger::logException($e);
-                }
+            if (MailSecurityFilter::updateBadword($id, $formData['pattern'], $formData['description'], $formData['category'], $formData['severity'], $formData['status'], (bool) $formData['is_regex'])) {
                 $messages[] = rex_view::success(rex_escape($addon->i18n('upkeep_mail_badwords_updated')));
                 $formData = null;
                 $editId = 0;

@@ -2383,10 +2383,11 @@ class IntrusionPrevention
                 ];
             }
 
-            if (!$isCidr && ClientIp::isTrustedProxy($ip)) {
+            $proxyHit = $isCidr ? ClientIp::rangeOverlapsProxy($ip) : (ClientIp::isTrustedProxy($ip) ? $ip : null);
+            if (null !== $proxyHit) {
                 return [
                     'success' => false,
-                    'message' => "IP {$ip} ist ein vertrauenswürdiger Proxy bzw. gehört zu einem CDN. Eine Sperre träfe alle Besucher dahinter.",
+                    'message' => "{$ip} ist bzw. enthält einen vertrauenswürdigen Proxy oder ein CDN ({$proxyHit}). Eine Sperre träfe alle Besucher dahinter.",
                     'error_code' => 'IP_IS_PROXY',
                 ];
             }

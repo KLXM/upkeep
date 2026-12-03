@@ -3,6 +3,7 @@
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use KLXM\Upkeep\Upkeep;
 
@@ -25,7 +26,9 @@ class rex_upkeep_mode_command extends rex_console_command
                 'state',
                 InputArgument::REQUIRED,
                 'Status: "on" oder "off"'
-            );
+            )
+            ->addOption('from', null, InputOption::VALUE_REQUIRED, 'Nur frontend on: Wartung erst ab diesem Zeitpunkt (z. B. "2026-12-24 18:00" oder "+1 hour")')
+            ->addOption('until', null, InputOption::VALUE_REQUIRED, 'Nur frontend on: Wartung endet automatisch (z. B. "2026-12-24 22:00" oder "+2 hours")');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -48,6 +51,41 @@ class rex_upkeep_mode_command extends rex_console_command
             return Command::INVALID;
         }
         
+        $from = $input->getOption('from');
+        $until = $input->getOption('until');
+        if (null !== $from || null !== $until) {
+            if ('frontend' !== $target || 'on' !== $state) {
+                $io->error('--from und --until gibt es nur für "frontend on".');
+                return Command::INVALID;
+            }
+            $start = null !== $from ? strtotime((string) $from) : 0;
+            $end = null !== $until ? strtotime((string) $until) : 0;
+            if (false === $start || false === $end) {
+                $io->error('Ungültige Zeitangabe.');
+                return Command::INVALID;
+            }
+            if ($end > 0 && $end <= max((int) $start, time())) {
+                $io->error($end <= time() ? 'Das Ende liegt in der Vergangenheit.' : 'Das Ende liegt vor dem Beginn.');
+                return Command::INVALID;
+            }
+            // Ohne --from sofort einschalten
+            if (0 === $start) {
+                Upkeep::setMaintenance('frontend', true, 'console');
+            }
+            $error = Upkeep::setSchedule((int) $start, (int) $end, 'console');
+            if (null !== $error) {
+                $io->error('end_past' === $error ? 'Das Ende liegt in der Vergangenheit.' : 'Das Ende liegt vor dem Beginn.');
+                return Command::INVALID;
+            }
+            $schedule = Upkeep::getSchedule();
+            $io->success(sprintf(
+                'Wartung der Website: %s, Ende: %s.',
+                $schedule['start'] > 0 ? 'beginnt ' . date('d.m.Y H:i', $schedule['start']) : 'aktiv',
+                $schedule['end'] > 0 ? date('d.m.Y H:i', $schedule['end']) : 'offen'
+            ));
+            return Command::SUCCESS;
+        }
+
         $addon = Upkeep::getAddon();
         $configKey = $target . '_active';
         $currentState = (bool) $addon->getConfig($configKey);

@@ -18,8 +18,8 @@ use Throwable;
 final class ClientIp
 {
     /**
-     * Veröffentlichte Adressbereiche, aus denen CDNs/WAFs die Website abrufen.
-     * Cloudflare: https://www.cloudflare.com/ips/ · Imperva: https://my.imperva.com/api/integration/v1/ips (Stand 2026-12).
+     * Veröffentlichte Adressbereiche, aus denen CDNs/WAFs die Website abrufen (eingebaute Liste,
+     * CdnRanges lädt aktuelle Fassungen nach). Cloudflare: https://www.cloudflare.com/ips/ · Imperva: https://my.imperva.com/api/integration/v1/ips (Stand 2026-12).
      *
      * @var array<string, list<string>>
      */
@@ -160,6 +160,38 @@ final class ClientIp
     }
 
     /**
+     * Überschneidet sich ein CIDR-Bereich mit einem eingetragenen Proxy oder einem bekannten CDN?
+     * Liefert den Treffer (Eintrag bzw. CDN-Name), sonst null.
+     */
+    public static function rangeOverlapsProxy(string $cidr): ?string
+    {
+        if (!str_contains($cidr, '/') || !self::isValidEntry($cidr)) {
+            return null;
+        }
+        $config = self::trustConfig();
+        $candidates = [];
+        foreach ($config['list'] as $entry) {
+            $candidates[] = [$entry, $entry];
+        }
+        if ($config['cdn']) {
+            foreach (self::cdnRanges() as $name => $ranges) {
+                foreach ($ranges as $range) {
+                    $candidates[] = [$range, $name];
+                }
+            }
+        }
+        [$net] = explode('/', $cidr, 2);
+        foreach ($candidates as [$entry, $label]) {
+            $entryNet = explode('/', $entry, 2)[0];
+            // Zwei CIDR-Bereiche überschneiden sich genau dann, wenn einer den anderen enthält
+            if (self::inCidr($net, $entry) || (str_contains($entry, '/') ? self::inCidr($entryNet, $cidr) : self::inCidr($entry, $cidr))) {
+                return $label;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Name des bekannten CDN, zu dem die Adresse gehört, sonst null.
      */
     public static function knownCdn(string $ip): ?string
@@ -167,7 +199,7 @@ final class ClientIp
         if (self::normalize($ip) === '') {
             return null;
         }
-        foreach (self::KNOWN_CDNS as $name => $ranges) {
+        foreach (self::cdnRanges() as $name => $ranges) {
             if (self::inList($ip, $ranges)) {
                 return $name;
             }
@@ -325,6 +357,16 @@ final class ClientIp
             return (int) $bits <= $max;
         }
         return filter_var($entry, FILTER_VALIDATE_IP) !== false;
+    }
+
+    /**
+     * Aktuelle CDN-Listen; die eingebaute, falls CdnRanges (z. B. mitten im Update) nicht ladbar ist.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function cdnRanges(): array
+    {
+        return class_exists(CdnRanges::class) ? CdnRanges::get() : self::KNOWN_CDNS;
     }
 
     /** @var array{list: array<int, string>, cdn: bool, private: bool}|null */
