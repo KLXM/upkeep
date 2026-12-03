@@ -142,6 +142,12 @@ rex_sql_table::get(rex::getTable('upkeep_ips_positivliste'))
     ->ensureIndex(new rex_sql_index('expires_lookup', ['expires_at']))
     ->ensure();
 
+// Von Updates ohne REMOTE_ADDR automatisch eingetragenes 0.0.0.0 / :: aus der Positivliste entfernen
+rex_sql::factory()->setQuery(
+    'DELETE FROM ' . rex::getTable('upkeep_ips_positivliste') . " WHERE ip_address IN ('0.0.0.0', '::') AND category = 'admin' AND description = ?",
+    ['Automatisch hinzugefügte Admin-IP bei Installation'],
+);
+
 // Aktuelle Admin-IP automatisch zur Positivliste hinzufügen
 if ($currentIp) {
     $sql = rex_sql::factory();
