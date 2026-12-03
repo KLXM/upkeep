@@ -12,6 +12,8 @@ Wartung, Schutz und Überblick für REDAXO-Websites – in einem AddOn, übersic
 - **Speicher:** wie in macOS – Bilder, Videos, Dokumente, Datenbank, Cache, Backups auf einen Blick.
 - **Berichte und Schnittstellen:** E-Mail-Berichte, Wartungs-API, System-Health-API.
 
+![Upkeep: Übersicht mit Status, Schutz, Formularen, Empfehlungen und Speicher](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-overview.png)
+
 Voraussetzungen: REDAXO ab 5.18.1, PHP ab 8.2. Optional: YForm (Formularschutz), YRewrite (Wartung je Domain), PHPMailer (E-Mail-Schutz, Berichte), Cronjob (automatische Aufgaben).
 
 ## Installation und Update
@@ -49,6 +51,8 @@ Die Übersicht prüft und berechnet nichts Aufwendiges: Alle Zahlen kommen aus Z
 
 ### Einstellungen
 
+![Upkeep: Einstellungen › Allgemein mit Funktionsschaltern und Netzwerk](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-settings.png)
+
 Alle Einstellungen liegen an einer Stelle (Upkeep > Einstellungen, nur Admins) – aufgebaut wie die Systemeinstellungen von macOS:
 
 | Bereich | Inhalt |
@@ -65,6 +69,8 @@ Alle Einstellungen liegen an einer Stelle (Upkeep > Einstellungen, nur Admins) �
 
 ### Wartung
 
+![Upkeep: Wartung mit Schaltern für Frontend und Backend und Zeitplan](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-maintenance.png)
+
 - **Website (Frontend):** Besucher sehen die Wartungsseite (HTTP 503 mit `Retry-After`, wählbar 403). Zugang behalten: angemeldete Backend-Benutzer (abschaltbar), freigegebene IP-Adressen und Netze, Besucher mit dem Passwort, Aufrufe mit dem geheimen Umgehungs-Link.
 - **Zeitplan:** Unter Wartung lässt sich ein Beginn und/oder ein Ende festlegen. Die Website geht dann von selbst in Wartung bzw. wieder online. Die Wartungsseite zeigt das geplante Ende („Voraussichtlich wieder erreichbar“), lädt danach selbst neu und meldet es Suchmaschinen als `Retry-After`.
 - **Backend:** Nur Admins können sich anmelden. Admins, die als Redakteur angemeldet sind, sehen einen Hinweis.
@@ -76,6 +82,8 @@ Alle Einstellungen liegen an einer Stelle (Upkeep > Einstellungen, nur Admins) �
 ### Schutz (IPS)
 
 Das IPS prüft jede Anfrage im Frontend und im Backend auf bekannte Angriffsmuster (SQL-Injection, Pfad-Manipulation, Zugriffe auf Schwachstellen anderer Systeme usw.). Je nach Schwere wird die Anfrage protokolliert oder die Adresse gesperrt. „Nur beobachten“ protokolliert, ohne zu sperren.
+
+![Upkeep: Ereignisse des Schutzes mit Schweregrad, Muster und Aktion](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-protection-events.png)
 
 - **Angemeldete Backend-Nutzer** werden nie gesperrt – weder im Frontend noch im Backend. Ihre Treffer stehen nur im Protokoll (Ergebnis „Nur protokolliert (angemeldet)“, zusammengefasst), zählen nicht als Verstoß, nicht zur Verzeichnis-Suche und nicht zum Anfragelimit und gehen nicht an fail2ban oder die Berichte. Geprüft wird die Anmeldung nur, wenn ein Session-Cookie mitkommt, und dann vollständig über REDAXO (abgelaufene oder gefälschte Sitzungen zählen nicht). Ohne gültige Anmeldung – auch auf der Anmeldeseite des Backends – gilt alles wie bisher: erkennen und sperren. Gesperrte Adressen erreichen damit auch die Anmeldeseite nicht mehr; für feste Adressen des eigenen Büros ist die Positivliste gedacht.
 
@@ -102,9 +110,13 @@ Referer und Formularinhalte kann eine fremde Website bestimmen (Link oder Formul
 
 #### Statistik
 
+![Upkeep: Statistik des Schutzes mit Verlauf und Aufschlüsselung](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-protection-stats.png)
+
 Unter Schutz > Statistik (nur Admins) stehen die Zahlen für 24 Stunden, 7, 30 oder 90 Tage: Treffer gesamt, Sperren (zeitweise/dauerhaft), aktuell gesperrte IPs, Selbst-Entsperrungen, nur protokollierte Treffer (auch von fremden Seiten) und abgewiesene Formulare. Dazu ein Verlauf pro Tag bzw. Stunde nach Schweregrad (auch als Tabelle), die Aufschlüsselung nach Art, Schweregrad, Ergebnis und Herkunft der aktuellen Sperren sowie die zehn auffälligsten Adressen. Gezählt werden Treffer (zusammengefasste Ereignisse zählen mehrfach); jede Zeile führt zu den passend gefilterten Ereignissen.
 
 #### Selbst entsperren – und weiter überwacht
+
+![Upkeep: Sperrbildschirm mit Selbst-Entsperrung per ALTCHA](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-block-page.png)
 
 Entsperren heißt nicht, dass eine Adresse nicht mehr überwacht wird.
 
@@ -175,9 +187,13 @@ Prüft E-Mails, die im Frontend über PHPMailer verschickt werden: Spam-Wörter,
 
 ### Empfehlungen
 
+![Upkeep: Empfehlungen mit Priorität und direkten Aktionen](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-advisor.png)
+
 Die Empfehlungen prüfen Live-Modus, PHP-Einstellungen, Versionen, Dateirechte, Datenbank, E-Mail-Versand, HTTPS/HSTS, CSP, Sitzungen und mehr. Geprüft wird nur auf Knopfdruck („Jetzt prüfen“), per Cronjob „Upkeep: Empfehlungen aktualisieren“ oder per Konsole – nie beim bloßen Aufruf einer Seite. Offene Punkte stehen mit Priorität und Begründung in einer Liste. Admins können sie ausblenden (sie erscheinen nach der eingestellten Zeit wieder) oder einzelne Einstellungen direkt übernehmen. Der Bericht lässt sich als JSON herunterladen.
 
 ### Speicher
+
+![Upkeep: Speicherbelegung nach Bereichen, größte Dateien und Tabellen](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-storage.png)
 
 Zeigt den Speicherverbrauch der Website als Balken mit Legende: Bilder, Videos, Dokumente, Audio, sonstige Medien, Media-Manager-Cache, Datenbank, Backups, Logs, Cache, System und AddOns – dazu freier Platz (wenn der Server ihn meldet), die größten Dateien und die größten Tabellen. Redakteure sehen die Übersicht, Admins berechnen sie neu und leeren den Media-Manager-Cache. Berechnet wird nur auf Knopfdruck, per Cronjob „Upkeep: Speicherbelegung berechnen“ oder per Konsole.
 
