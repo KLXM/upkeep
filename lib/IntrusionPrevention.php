@@ -1860,6 +1860,11 @@ class IntrusionPrevention
     private static function insertBlock(string $ip, string $type, ?string $expiresAt, string $reason, string $level, string $source = 'auto'): void
     {
         try {
+            // Proxy/CDN nie sperren: dahinter stehen alle Besucher. Die Anfrage selbst wird trotzdem abgewiesen.
+            if (ClientIp::isTrustedProxy($ip)) {
+                self::debugLog("IPS: not blocking trusted proxy {$ip} ({$reason})");
+                return;
+            }
             if (self::isBlocked($ip)) {
                 return;
             }
@@ -2378,6 +2383,14 @@ class IntrusionPrevention
                 ];
             }
 
+            if (!$isCidr && ClientIp::isTrustedProxy($ip)) {
+                return [
+                    'success' => false,
+                    'message' => "IP {$ip} ist ein vertrauenswürdiger Proxy bzw. gehört zu einem CDN. Eine Sperre träfe alle Besucher dahinter.",
+                    'error_code' => 'IP_IS_PROXY',
+                ];
+            }
+
             if (!$isCidr && self::isOnPositivliste($ip)) {
                 return [
                     'success' => false,
@@ -2704,6 +2717,7 @@ class IntrusionPrevention
             'expired_positivliste' => 0,
             'dns_cache_entries' => 0,
             'old_mail_rate_limits' => 0,
+            'proxy_blocks' => 0,
         ];
         $retentionDays ??= (int) self::getAddon()->getConfig('ips_threat_log_retention_days', 30);
         $retentionDays = max(1, min(365, $retentionDays));
@@ -2731,6 +2745,7 @@ class IntrusionPrevention
             // Mail-Tabellen optional
         }
 
+        $cleanup['proxy_blocks'] = self::removeProxyBlocks();
         $cleanup['dns_cache_entries'] = self::purgeLegacyDnsConfig();
         self::invalidateCache();
 
@@ -2758,6 +2773,37 @@ class IntrusionPrevention
                 rex_config::refresh();
             }
             return $removed;
+        } catch (Throwable $e) {
+            self::exceptionLog($e);
+            return 0;
+        }
+    }
+
+    /**
+     * Hebt automatische Sperren von Proxy-/CDN-Adressen auf (z. B. aus der Zeit, bevor der Proxy erkannt wurde).
+     * Manuelle Sperren bleiben.
+     */
+    private static function removeProxyBlocks(): int
+    {
+        try {
+            $table = rex::getTable('upkeep_ips_blocked_ips');
+            $sql = rex_sql::factory();
+            $rows = self::hasBlockSourceColumn()
+                ? $sql->getArray('SELECT id, ip_address FROM ' . $table . " WHERE source IS NULL OR source <> 'manual'")
+                : $sql->getArray('SELECT id, ip_address FROM ' . $table . " WHERE reason NOT LIKE 'Manuell%'");
+            $ids = [];
+            foreach ($rows as $row) {
+                $ip = (string) $row['ip_address'];
+                if (!str_contains($ip, '/') && ClientIp::isTrustedProxy($ip)) {
+                    $ids[] = (int) $row['id'];
+                }
+            }
+            if ($ids === []) {
+                return 0;
+            }
+            $sql->setQuery('DELETE FROM ' . $table . ' WHERE id IN (' . implode(',', $ids) . ')');
+            self::systemLog('info', 'IPS: removed blocks of trusted proxies/CDN addresses: ' . count($ids));
+            return count($ids);
         } catch (Throwable $e) {
             self::exceptionLog($e);
             return 0;

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.0 (2026-12-03)
+
+- Hinter einem CDN oder Proxy sperrte Upkeep den Proxy und damit alle Besucher, solange dessen Adresse nicht unter „Vertrauenswürdige Proxys“ eingetragen war: Alle Anfragen kamen scheinbar von wenigen Adressen, schon wenige Treffer oder das Anfragelimit lösten eine Sperre aus, und niemand konnte sich mehr anmelden. Neu:
+  - **Bekannte CDNs erkennen** (Einstellungen > Allgemein > Netzwerk, standardmäßig an): Anfragen aus den veröffentlichten Netzen von Cloudflare und Imperva (Incapsula) gelten mit der Adresse aus `CF-Connecting-IP` bzw. `Incap-Client-IP`. Diese Kopfzeilen setzt das CDN selbst. `X-Forwarded-For` wird dafür bewusst nicht ausgewertet, weil es sich über CDN-Dienste fälschen lässt.
+  - **Lokale Proxys erkennen** (standardmäßig an): Von Loopback, privaten Netzen und der eigenen Server-Adresse wird `X-Forwarded-For` übernommen, z. B. hinter nginx, Traefik oder einem Docker-Proxy. Für Intranets, deren Besucher direkt aus einem privaten Netz kommen, abschaltbar.
+  - Vertrauenswürdige Proxys und CDN-Adressen werden nie gesperrt, weder automatisch noch von Hand. Die verdächtige Anfrage selbst wird weiterhin abgewiesen.
+  - Bestehende automatische Sperren solcher Adressen hebt die Bereinigung auf (nach dem Update sofort). Manuelle Sperren bleiben.
+  - Hinweis in den Einstellungen, wenn die eigene Anfrage über einen Proxy kommt, den Upkeep nicht kennt.
+- `Incap-Client-IP` und `True-Client-IP` werden hinter eingetragenen Proxys ebenfalls ausgewertet.
+- Die Anzeige „Ihre IP-Adresse“ in den Einstellungen und die eigene Adresse, die bei der Installation in die erlaubten IPs übernommen wird, berücksichtigen jetzt den Proxy.
+
 ## 3.1.2 (2026-12-03)
 
 - Intrusion Prevention: neue Signaturen für SQL-Injection in der Adresse, die bisher nicht erkannt wurden, weil sie ohne `SELECT … FROM` bzw. `UNION SELECT` auskommen:

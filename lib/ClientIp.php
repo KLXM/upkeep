@@ -8,13 +8,51 @@ use Throwable;
 /**
  * Ermittelt die echte Client-IP.
  *
- * Proxy-Header (X-Forwarded-For, CF-Connecting-IP, X-Real-IP, Forwarded) werden
- * nur ausgewertet, wenn REMOTE_ADDR in der Konfiguration `trusted_proxies`
- * steht (Liste aus IPs/CIDRs, getrennt durch Zeilenumbruch, Komma oder Leerzeichen).
- * Ohne vertrauenswürdige Proxies gilt immer REMOTE_ADDR.
+ * Proxy-Header (X-Forwarded-For, Forwarded, CF-Connecting-IP, Incap-Client-IP, X-Real-IP) werden
+ * nur ausgewertet, wenn REMOTE_ADDR ein vertrauenswürdiger Proxy ist:
+ * - Einträge in der Konfiguration `trusted_proxies` (IPs/CIDRs),
+ * - die veröffentlichten Netze bekannter CDNs (`trust_known_cdns`, Standard an),
+ * - Loopback, private Netze und die eigene Server-Adresse (`trust_private_proxies`, Standard an).
+ * Sonst gilt immer REMOTE_ADDR.
  */
 final class ClientIp
 {
+    /**
+     * Veröffentlichte Adressbereiche, aus denen CDNs/WAFs die Website abrufen.
+     * Cloudflare: https://www.cloudflare.com/ips/ · Imperva: https://my.imperva.com/api/integration/v1/ips (Stand 2026-12).
+     *
+     * @var array<string, list<string>>
+     */
+    public const KNOWN_CDNS = [
+        'Cloudflare' => [
+            '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18',
+            '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+            '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+            '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+        ],
+        'Imperva (Incapsula)' => [
+            '199.83.128.0/21', '198.143.32.0/19', '149.126.72.0/21', '103.28.248.0/22', '185.11.124.0/22', '192.230.64.0/18',
+            '45.64.64.0/22', '107.154.0.0/16', '45.60.0.0/16', '45.223.0.0/16', '131.125.128.0/17',
+            '2a02:e980::/29',
+        ],
+    ];
+
+    /** Kopfzeile mit der Besucher-Adresse, die das jeweilige CDN selbst setzt (Clients können sie nicht vorgeben) */
+    private const CDN_HEADERS = [
+        'Cloudflare' => 'HTTP_CF_CONNECTING_IP',
+        'Imperva (Incapsula)' => 'HTTP_INCAP_CLIENT_IP',
+    ];
+
+    /** Loopback, private und Unique-Local-Netze */
+    public const PRIVATE_RANGES = [
+        '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '::1/128', 'fc00::/7',
+    ];
+
+    /** Kopfzeilen, mit denen Proxys die Adresse des Besuchers weitergeben */
+    private const FORWARD_HEADERS = [
+        'HTTP_X_FORWARDED_FOR', 'HTTP_FORWARDED', 'HTTP_CF_CONNECTING_IP', 'HTTP_INCAP_CLIENT_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP',
+    ];
+
     private static ?string $cached = null;
 
     /**
@@ -32,34 +70,50 @@ final class ClientIp
             return self::$cached = '0.0.0.0';
         }
 
-        $trusted = self::getTrustedProxies();
-        if ($trusted === [] || !self::inList($remote, $trusted)) {
-            return self::$cached = $remote;
+        $ip = $remote;
+        if (self::isLocalProxy($remote)) {
+            $ip = self::fromForwardedHeaders($remote);
         }
 
-        // REMOTE_ADDR ist ein vertrauenswürdiger Proxy: Kette von rechts durchlaufen
+        // Bekanntes CDN (direkt oder hinter einem eigenen Proxy): nur die Kopfzeile, die das CDN selbst setzt.
+        // X-Forwarded-For wird hier nicht ausgewertet – über CDN-Dienste wie Workers ließe sie sich fälschen.
+        if (self::trustConfig()['cdn'] && null !== ($cdn = self::knownCdn($ip))) {
+            $value = self::normalize((string) ($_SERVER[self::CDN_HEADERS[$cdn]] ?? ''));
+            if ($value !== '' && self::knownCdn($value) === null) {
+                $ip = $value;
+            }
+        }
+
+        return self::$cached = $ip;
+    }
+
+    /**
+     * Client-IP aus den Kopfzeilen hinter einem eingetragenen oder lokalen Proxy.
+     */
+    private static function fromForwardedHeaders(string $remote): string
+    {
+        // Kette von rechts durchlaufen, eigene Proxys überspringen
         $chain = self::forwardedChain();
         for ($i = count($chain) - 1; $i >= 0; --$i) {
-            $candidate = $chain[$i];
-            if (!self::inList($candidate, $trusted)) {
-                return self::$cached = $candidate;
+            if (!self::isLocalProxy($chain[$i])) {
+                return $chain[$i];
             }
         }
 
-        // Alle Einträge sind Proxies: linkesten gültigen Eintrag nehmen, sonst REMOTE_ADDR
+        // Alle Einträge sind Proxies: linkesten gültigen Eintrag nehmen
         if ($chain !== []) {
-            return self::$cached = $chain[0];
+            return $chain[0];
         }
 
-        // Einzelwert-Header (nur hinter vertrauenswürdigem Proxy)
-        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP'] as $header) {
+        // Einzelwert-Header
+        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_INCAP_CLIENT_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP'] as $header) {
             $value = self::normalize((string) ($_SERVER[$header] ?? ''));
             if ($value !== '') {
-                return self::$cached = $value;
+                return $value;
             }
         }
 
-        return self::$cached = $remote;
+        return $remote;
     }
 
     /**
@@ -68,6 +122,77 @@ final class ClientIp
     public static function reset(): void
     {
         self::$cached = null;
+        self::$trustedCache = null;
+    }
+
+    /**
+     * Ist die Adresse ein vertrauenswürdiger Proxy (eingetragen, bekanntes CDN, lokal/privat)?
+     * Solche Adressen werden nie als Besucher gesperrt – sonst träfe die Sperre alle Besucher dahinter.
+     */
+    public static function isTrustedProxy(string $ip): bool
+    {
+        return self::isLocalProxy($ip) || (self::trustConfig()['cdn'] && self::knownCdn($ip) !== null);
+    }
+
+    /**
+     * Eingetragener Proxy oder (falls erlaubt) Loopback/privates Netz/eigene Server-Adresse.
+     */
+    private static function isLocalProxy(string $ip): bool
+    {
+        $ip = self::normalize($ip);
+        if ($ip === '') {
+            return false;
+        }
+        $config = self::trustConfig();
+        if ($config['list'] !== [] && self::inList($ip, $config['list'])) {
+            return true;
+        }
+        if ($config['private']) {
+            if (self::inList($ip, self::PRIVATE_RANGES)) {
+                return true;
+            }
+            $server = self::normalize((string) ($_SERVER['SERVER_ADDR'] ?? ''));
+            if ($server !== '' && inet_pton($server) === inet_pton($ip)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Name des bekannten CDN, zu dem die Adresse gehört, sonst null.
+     */
+    public static function knownCdn(string $ip): ?string
+    {
+        if (self::normalize($ip) === '') {
+            return null;
+        }
+        foreach (self::KNOWN_CDNS as $name => $ranges) {
+            if (self::inList($ip, $ranges)) {
+                return $name;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Prüft die aktuelle Anfrage: Sie trägt Proxy-Kopfzeilen, REMOTE_ADDR ist aber kein vertrauenswürdiger Proxy.
+     * Dann sieht Upkeep alle Besucher unter der Adresse des Proxys und würde ihn sperren.
+     *
+     * @return array{ip: string, header: string}|null
+     */
+    public static function untrustedProxyHint(): ?array
+    {
+        $remote = self::normalize((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        if ($remote === '' || self::isTrustedProxy($remote)) {
+            return null;
+        }
+        foreach (self::FORWARD_HEADERS as $header) {
+            if (!empty($_SERVER[$header])) {
+                return ['ip' => $remote, 'header' => str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($header, 5)))))];
+            }
+        }
+        return null;
     }
 
     /**
@@ -202,20 +327,31 @@ final class ClientIp
         return filter_var($entry, FILTER_VALIDATE_IP) !== false;
     }
 
+    /** @var array{list: array<int, string>, cdn: bool, private: bool}|null */
+    private static ?array $trustedCache = null;
+
     /**
-     * @return array<int, string>
+     * @return array{list: array<int, string>, cdn: bool, private: bool}
      */
-    private static function getTrustedProxies(): array
+    private static function trustConfig(): array
     {
+        if (self::$trustedCache !== null) {
+            return self::$trustedCache;
+        }
         try {
-            $raw = rex_addon::get('upkeep')->getConfig('trusted_proxies', '');
+            $addon = rex_addon::get('upkeep');
+            $raw = $addon->getConfig('trusted_proxies', '');
+            if (is_array($raw)) {
+                $raw = implode("\n", $raw);
+            }
+            return self::$trustedCache = [
+                'list' => self::parseList((string) $raw),
+                'cdn' => (bool) $addon->getConfig('trust_known_cdns', 1),
+                'private' => (bool) $addon->getConfig('trust_private_proxies', 1),
+            ];
         } catch (Throwable) {
-            return [];
+            return ['list' => [], 'cdn' => false, 'private' => false];
         }
-        if (is_array($raw)) {
-            $raw = implode("\n", $raw);
-        }
-        return self::parseList((string) $raw);
     }
 
     /**

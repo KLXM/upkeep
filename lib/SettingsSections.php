@@ -33,7 +33,9 @@ final class SettingsSections
                         ['key' => 'maintenance_contact', 'type' => 'textarea', 'default' => '', 'placeholder' => "Agentur Muster\nsupport@example.org · 01234 56789"],
                     ]],
                     ['title' => 'upkeep_set_group_network', 'fields' => [
-                        ['key' => 'trusted_proxies', 'type' => 'textarea', 'default' => '', 'placeholder' => "10.0.0.0/8\n2001:db8::/32", 'validate' => 'iplist'],
+                        ['key' => 'trust_known_cdns', 'type' => 'switch', 'default' => 1],
+                        ['key' => 'trust_private_proxies', 'type' => 'switch', 'default' => 1],
+                        ['key' => 'trusted_proxies', 'type' => 'textarea', 'default' => '', 'placeholder' => "203.0.113.10\n2001:db8::/32", 'validate' => 'iplist'],
                     ]],
                 ],
             ],

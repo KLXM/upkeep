@@ -1,5 +1,5 @@
 package: upkeep
-version: '3.1.2'
+version: '3.2.0'
 author: KLXM Crossmedia
 supportpage: https://github.com/klxm/upkeep
 load: late
@@ -90,6 +90,8 @@ default_config:
     retry_after: 3600
     all_domains_locked: false
     trusted_proxies: ''
+    trust_known_cdns: 1
+    trust_private_proxies: 1
     ips_active: 1
     ips_unlock_max: 3
     ips_unlock_hours: 24
