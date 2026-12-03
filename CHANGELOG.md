@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.2 (2026-12-03)
+
+### Behoben
+- Ein durch das Update ohne Browser-Anfrage automatisch in die IPS-Positivliste eingetragenes `0.0.0.0` (bzw. `::`) wird beim Update entfernt. Von Hand angelegte Einträge bleiben unberührt.
+
 ## 3.3.1 (2026-12-03)
 
 ### Behoben
