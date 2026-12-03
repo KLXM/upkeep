@@ -115,7 +115,7 @@ curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/js
   "https://example.org/index.php?rex-api-call=upkeep_mail_security&endpoint=blocklist"
 ```
 
-Ändern und Löschen funktionieren über `id` wie bei den Badwords. Nur Einträge mit Schwere `high` oder `critical` blockieren E-Mails.
+Ändern und Löschen funktionieren über `id` wie bei den Badwords. Ohne `type` behält ein Eintrag beim Ändern seinen Typ; ein Typwechsel braucht einen neuen `entry`. Es blockieren Einträge mit Schwere `critical`, mit der Einstellung „Verdächtige E-Mails blockieren“ auch `high`.
 
 ### Ereignisse
 

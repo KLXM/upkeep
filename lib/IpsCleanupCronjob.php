@@ -1,5 +1,6 @@
 <?php
 
+use KLXM\Upkeep\CdnRanges;
 use KLXM\Upkeep\GeoIP;
 use KLXM\Upkeep\IntrusionPrevention;
 
@@ -25,6 +26,10 @@ class rex_upkeep_ips_cleanup_cronjob extends rex_cronjob
 
             if ('1' === (string) $this->getParam('geoip_update', '1')) {
                 $messages[] = GeoIP::updateIfOutdated() ? 'GeoIP ok' : 'GeoIP update failed';
+            }
+
+            if ((bool) rex_addon::get('upkeep')->getConfig('trust_known_cdns', 1)) {
+                $messages[] = CdnRanges::updateIfOutdated() ? 'CDN ranges ok' : 'CDN ranges update failed';
             }
 
             $this->setMessage(implode(', ', $messages));

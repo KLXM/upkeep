@@ -118,11 +118,12 @@ class MailSecurityFilter
                 $stats['threats_24h'] = (int) $sql->getValue('count');
             }
 
-            // Blockierte E-Mails durch Rate-Limiting (24h)
-            $sql->setQuery("SELECT COUNT(*) as count FROM " . rex::getTable('upkeep_mail_rate_limit') . " 
-                           WHERE created_at >= ?", [date('Y-m-d H:i:s', time() - 86400)]);
+            // Blockierte E-Mails (24h): Protokolleinträge mit Aktion "blocked"; die Rate-Limit-Tabelle zählt versendete Mails
+            $sql->setQuery("SELECT COUNT(*) as count, SUM(threat_type = 'mail_rate_limit_exceeded') as rate FROM " . rex::getTable('upkeep_ips_threat_log') . "
+                           WHERE threat_type LIKE 'mail_%' AND action_taken = 'blocked' AND created_at >= ?", [date('Y-m-d H:i:s', time() - 86400)]);
             if ($sql->getRows() > 0) {
-                $stats['rate_limit_blocks_24h'] = (int) $sql->getValue('count');
+                $stats['blocked_emails_24h'] = (int) $sql->getValue('count');
+                $stats['rate_limit_blocks_24h'] = (int) $sql->getValue('rate');
             }
 
             // Aktive Badwords
@@ -160,9 +161,6 @@ class MailSecurityFilter
                 ];
                 $sql->next();
             }
-
-            // Gesamt blockierte E-Mails (Schätzung)
-            $stats['blocked_emails_24h'] = $stats['threats_24h'] + $stats['rate_limit_blocks_24h'];
 
         } catch (Exception $e) {
             // Tabellen existieren möglicherweise noch nicht - Standardwerte verwenden
@@ -472,6 +470,10 @@ class MailSecurityFilter
         } catch (\Throwable $e) {
             rex_logger::logException($e);
         }
+        // Inhalte und Konfigurationsfragen (Absender-Domain, Empfänger-Blocklist) eskalieren nie zur IP-Sperre
+        if (!in_array($block['reason'], ['rate_limit', 'header_injection'], true)) {
+            return;
+        }
         try {
             self::trackBlockedAttempt($clientIp, $block['reason']);
         } catch (\Throwable $e) {
@@ -512,7 +514,7 @@ class MailSecurityFilter
             'auto',
         );
         if ($blocked) {
-            $store->delete('ip:' . $clientIp);
+            $store->delete('ip:' . ClientIp::bucket($clientIp));
             self::logMailThreat('ip_temp_blocked', $clientIp, [
                 'severity' => 'high',
                 'pattern' => $minutes . ' min',
@@ -729,21 +731,31 @@ class MailSecurityFilter
     private static function checkEmailBlocklist(string $email): ?array
     {
         try {
-            $domain = strtolower((string) substr((string) strrchr($email, '@'), 1));
-            $sql = rex_sql::factory();
-            $sql->setQuery(
-                'SELECT * FROM ' . rex::getTable('upkeep_mail_blocklist') . "
-                 WHERE (email_address = ? OR domain = ? OR pattern = ?)
-                   AND status = 1 AND (expires_at IS NULL OR expires_at > ?)
-                 ORDER BY FIELD(severity, 'critical', 'high', 'medium', 'low') LIMIT 1",
-                [$email, $domain, $domain, date('Y-m-d H:i:s')],
+            $email = mb_strtolower(trim($email));
+            $domain = (string) substr((string) strrchr($email, '@'), 1);
+            $rows = rex_sql::factory()->getArray(
+                'SELECT blocklist_type, email_address, domain, pattern, severity, reason FROM ' . rex::getTable('upkeep_mail_blocklist') . "
+                 WHERE ((blocklist_type = 'email' AND email_address = ?) OR (blocklist_type = 'domain' AND domain = ?) OR blocklist_type = 'pattern')
+                   AND status = 1 AND (expires_at IS NULL OR expires_at > ?)",
+                [$email, $domain, date('Y-m-d H:i:s')],
             );
-            if ($sql->getRows() > 0) {
+            $rank = ['critical' => 0, 'high' => 1, 'medium' => 2, 'low' => 3];
+            $best = null;
+            foreach ($rows as $row) {
+                $type = (string) $row['blocklist_type'];
+                if ('pattern' === $type && !self::blocklistPatternMatches((string) $row['pattern'], $email)) {
+                    continue;
+                }
+                if (null === $best || ($rank[(string) $row['severity']] ?? 9) < ($rank[(string) $best['severity']] ?? 9)) {
+                    $best = $row;
+                }
+            }
+            if (null !== $best) {
                 return [
-                    'type' => 'blocklisted_' . $sql->getValue('blocklist_type'),
-                    'severity' => (string) $sql->getValue('severity'),
-                    'pattern' => $sql->getValue('email_address') ?: $sql->getValue('domain'),
-                    'reason' => $sql->getValue('reason'),
+                    'type' => 'blocklisted_' . $best['blocklist_type'],
+                    'severity' => (string) $best['severity'],
+                    'pattern' => (string) ($best['email_address'] ?: ($best['domain'] ?: $best['pattern'])),
+                    'reason' => $best['reason'],
                 ];
             }
         } catch (\Throwable $e) {
@@ -753,10 +765,37 @@ class MailSecurityFilter
     }
 
     /**
-     * Prüft IP-Adresse gegen Mail-Blocklist und IPS-Sperrliste
+     * Blocklist-Typ "pattern": mit * als Platzhalter für die ganze Adresse (z. B. *@spam.example),
+     * ohne * als Teiltext der Adresse (z. B. casino). Groß-/Kleinschreibung egal.
+     */
+    private static function blocklistPatternMatches(string $pattern, string $email): bool
+    {
+        $pattern = mb_strtolower(trim($pattern));
+        if ('' === $pattern || '' === $email) {
+            return false;
+        }
+        if (!str_contains($pattern, '*')) {
+            return str_contains($email, $pattern);
+        }
+        $regex = '/^' . str_replace('\\*', '.*', preg_quote($pattern, '/')) . '$/u';
+        return 1 === preg_match($regex, $email);
+    }
+
+    /**
+     * Prüft IP-Adresse gegen IPS-Sperrliste und Mail-Blocklist (IPS-Sperre hat Vorrang)
      */
     private static function checkIpBlocklist(string $clientIp): ?array
     {
+        if (IntrusionPrevention::isIpBlocked($clientIp)) {
+            return [
+                'type' => 'ips_blocked_ip',
+                'severity' => 'high',
+                'pattern' => $clientIp,
+                'reason' => 'IP durch IPS-System gesperrt',
+                'ip' => $clientIp,
+            ];
+        }
+
         try {
             $sql = rex_sql::factory();
             $sql->setQuery(
@@ -778,16 +817,6 @@ class MailSecurityFilter
             }
         } catch (\Throwable $e) {
             rex_logger::logException($e);
-        }
-
-        if (IntrusionPrevention::isIpBlocked($clientIp)) {
-            return [
-                'type' => 'ips_blocked_ip',
-                'severity' => 'high',
-                'pattern' => $clientIp,
-                'reason' => 'IP durch IPS-System gesperrt',
-                'ip' => $clientIp,
-            ];
         }
 
         return null;
@@ -1268,7 +1297,10 @@ class MailSecurityFilter
                 return false;
             }
             if (!(bool) $sql->getValue('is_editable')) {
-                return self::toggleBadwordStatus($id);
+                // Mitgelieferte Badwords: nur der Status lässt sich ändern
+                $sql->setQuery('UPDATE ' . rex::getTable('upkeep_mail_badwords') . ' SET status = ?, updated_at = ? WHERE id = ?', [$status ? 1 : 0, date('Y-m-d H:i:s'), $id]);
+                self::clearBadwordsCache();
+                return true;
             }
 
             $isRegex ??= (bool) $sql->getValue('is_regex');

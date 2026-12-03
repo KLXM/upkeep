@@ -39,7 +39,7 @@ class rex_api_upkeep_mail_security extends rex_api_function
     private function handle(): void
     {
         $store = new JsonStore('api_auth_failures', 2000);
-        $ipKey = 'mail_api:' . ClientIp::get();
+        $ipKey = 'mail_api:' . ClientIp::bucket(ClientIp::get());
         if ((int) $store->get($ipKey, 0) >= self::MAX_FAILED) {
             self::send(['status' => 'error', 'message' => 'Too many requests'], 429);
         }
@@ -240,7 +240,7 @@ class rex_api_upkeep_mail_security extends rex_api_function
      * @param array<string, mixed> $data
      * @return array<string, mixed>|null
      */
-    private static function blocklistValues(array $data, bool $requireEntry): ?array
+    private static function blocklistValues(array $data, bool $requireEntry, string $currentType = 'email'): ?array
     {
         $values = [];
         if (isset($data['type'])) {
@@ -250,8 +250,13 @@ class rex_api_upkeep_mail_security extends rex_api_function
             $values['blocklist_type'] = $data['type'];
         }
         $entry = isset($data['entry']) ? trim((string) $data['entry']) : null;
+        if (($entry === null || $entry === '') && isset($values['blocklist_type']) && $values['blocklist_type'] !== $currentType) {
+            return null; // Typwechsel nur zusammen mit neuem Eintrag
+        }
         if ($entry !== null && $entry !== '') {
-            $type = $values['blocklist_type'] ?? 'email';
+            $type = $values['blocklist_type'] ?? $currentType;
+            // Nur die Spalte des Typs ist gefüllt
+            $values += ['email_address' => '', 'domain' => '', 'ip_address' => '', 'pattern' => ''];
             switch ($type) {
                 case 'email':
                     if (!filter_var($entry, FILTER_VALIDATE_EMAIL)) {
@@ -260,7 +265,11 @@ class rex_api_upkeep_mail_security extends rex_api_function
                     $values['email_address'] = strtolower($entry);
                     break;
                 case 'domain':
-                    $values['domain'] = strtolower($entry);
+                    $domain = ltrim(strtolower($entry), '@');
+                    if (!str_contains($domain, '.') || filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false) {
+                        return null;
+                    }
+                    $values['domain'] = $domain;
                     break;
                 case 'ip':
                     if (!filter_var($entry, FILTER_VALIDATE_IP)) {
@@ -325,13 +334,13 @@ class rex_api_upkeep_mail_security extends rex_api_function
         if ($id <= 0) {
             self::send(['status' => 'error', 'message' => 'Invalid ID'], 400);
         }
-        $values = self::blocklistValues($data, false);
-        if ($values === null || $values === []) {
-            self::send(['status' => 'error', 'message' => 'Invalid data'], 400);
-        }
-        $exists = rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('upkeep_mail_blocklist') . ' WHERE id = ?', [$id]);
+        $exists = rex_sql::factory()->getArray('SELECT id, blocklist_type FROM ' . rex::getTable('upkeep_mail_blocklist') . ' WHERE id = ?', [$id]);
         if ($exists === []) {
             self::send(['status' => 'error', 'message' => 'Blocklist entry not found'], 404);
+        }
+        $values = self::blocklistValues($data, false, (string) $exists[0]['blocklist_type']);
+        if ($values === null || $values === []) {
+            self::send(['status' => 'error', 'message' => 'Invalid data'], 400);
         }
         $sql = rex_sql::factory();
         $sql->setTable(rex::getTable('upkeep_mail_blocklist'));

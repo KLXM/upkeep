@@ -9,7 +9,7 @@ Voraussetzung ist das AddOn PHPMailer. Der Schutz wird unter Upkeep > Einstellun
 - **Nur Frontend.** Im Backend, in der Konsole und in Cronjobs greift der Schutz nie.
 - **Nur Besucher-Eingaben.** Inhaltsprüfungen (Badwords, Spam-Muster, Code-Injection) laufen nur auf Texten, die aus POST- oder GET-Werten stammen und tatsächlich in der E-Mail vorkommen. Ihre eigenen E-Mail-Vorlagen werden nicht geprüft. Technische Felder (CSRF, Token, Captcha, Passwörter) bleiben außen vor.
 - **Kein Abbruch der Seite.** Eine blockierte E-Mail wird nicht versendet: Die Empfänger werden entfernt, `send()` liefert `false`. Die Seite läuft normal weiter, es gibt kein `exit` mitten in einer YForm-Aktion.
-- **Inhalte eskalieren nie.** Treffer im Inhalt führen nicht zu einer IP-Sperre durch das IPS. Gemeldet werden nur Versandgrenzen-Verstöße (Stufe „medium“).
+- **Inhalte eskalieren nie.** Treffer im Inhalt (Badwords, Spam-Muster, Code-Injection) und Konfigurationsfragen (Absender-Domain, Empfänger-Blocklist) führen nicht zu einer IP-Sperre durch das IPS. Zur Sperre nach „Spam-Versuche bis zur Sperre“ zählen nur überschrittene Versandgrenzen und Header-Injection.
 - **Fehlertolerant.** Tritt im Filter ein Fehler auf, wird die E-Mail normal versendet und der Fehler im System-Log protokolliert.
 
 ## Was geprüft wird
@@ -25,7 +25,9 @@ Voraussetzung ist das AddOn PHPMailer. Der Schutz wird unter Upkeep > Einstellun
 | Badwords | eigene Wörter und Regex-Muster in den Besucher-Eingaben |
 | Spam-Muster | mitgelieferte Muster; bei Schwere „high“ wird ab dem dritten Treffer innerhalb von 24 Stunden blockiert |
 
-Blockiert wird bei Schwere „high“ oder „critical“. Treffer niedrigerer Schwere werden nur protokolliert.
+Blockiert wird bei Schwere „critical“. Mit dem Schalter „Verdächtige E-Mails blockieren“ (Einstellungen > E-Mail-Schutz) blockiert auch „high“. Treffer niedrigerer Schwere werden nur protokolliert.
+
+Die mitgelieferten Code-Injection-Muster verlangen Code-Kontext (Klammern mit Argument, SQL-Syntax, Wortgrenzen). Sätze wie „Please include my order number“ oder „Heizungssystem (Gas)“ gelten nicht als Angriff.
 
 Eigene Absender-IPs (zum Beispiel Ihr Server oder ein Monitoring) tragen Sie unter Einstellungen > E-Mail-Schutz > Absender als vertrauenswürdig ein. Von dort versendete E-Mails werden nicht geprüft.
 
@@ -56,7 +58,7 @@ Reguläre Ausdrücke werden beim Speichern geprüft: Syntaxfehler und Ausdrücke
 
 ## Blocklist
 
-Typen: `email` (genaue Adresse), `domain`, `ip` und `pattern`. Einträge haben eine Schwere, einen optionalen Grund und ein optionales Ablaufdatum. Nur Einträge mit Schwere „high“ oder „critical“ blockieren; andere werden protokolliert.
+Typen: `email` (genaue Adresse), `domain`, `ip` (auch mit `*`, z. B. `192.0.2.*`) und `pattern`. Ein `pattern` gilt für die ganze E-Mail-Adresse: mit `*` als Platzhalter (`*@spam.example`, `info@*.ru`), ohne `*` als Teiltext (`casino`). Einträge haben eine Schwere, einen optionalen Grund und ein optionales Ablaufdatum. Es blockieren Einträge mit Schwere „critical“, mit dem Schalter „Verdächtige E-Mails blockieren“ auch „high“; andere werden protokolliert.
 
 ## Blockierte Mails in eigenem Code erkennen
 

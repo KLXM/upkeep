@@ -69,51 +69,19 @@ class rex_upkeep_mail_reporting_bundle_command extends rex_console_command
             return 1;
         }
         
-        $io->text("Collecting reports from the last {$interval} seconds...");
-        
-        $logFiles = MailReporting::getLogFiles();
-        $fromTime = time() - $interval;
-        $relevantFiles = [];
-        
-        foreach ($logFiles as $file) {
-            $parts = explode('_', $file);
-            if (isset($parts[0]) && is_numeric($parts[0]) && $parts[0] > $fromTime) {
-                $relevantFiles[] = $file;
-            }
-        }
-        
         // Täglicher Statusbericht (nur wenn mail_reporting_status_reports aktiv und fällig)
         $status = MailReporting::maybeSendStatusReport();
         if ($status !== null) {
             $status ? $io->text('Status report sent.') : $io->warning('Status report could not be sent.');
         }
 
-        if (empty($relevantFiles)) {
-            $io->text('No reports found for the specified interval.');
-            return 0;
-        }
-        
-        $io->text('Found ' . count($relevantFiles) . ' reports to send.');
-        
-        // Group by type for summary
-        $typeCount = [];
-        foreach ($relevantFiles as $file) {
-            $parts = explode('_', $file);
-            if (isset($parts[1])) {
-                $type = str_replace('.log.json', '', $parts[1]);
-                $typeCount[$type] = ($typeCount[$type] ?? 0) + 1;
-            }
-        }
-        
-        $io->text('Report breakdown:');
-        foreach ($typeCount as $type => $count) {
-            $io->text("  - {$type}: {$count}");
-        }
-        
+        // Alle noch nicht versendeten Berichte; das Intervall begrenzt nur die Fehler aus dem Systemlog
+        $pending = count(MailReporting::getLogFiles());
+        $io->text($pending > 0 ? "Found {$pending} pending reports." : 'No pending reports (system log errors are still checked).');
+
         try {
             if (MailReporting::sendBundleReport($interval)) {
-                $io->success('Bundle report sent successfully to: ' . MailReporting::getEmail());
-                $io->text('Log files have been cleaned up.');
+                $io->success('Bundle report done (' . MailReporting::getEmail() . ').');
                 return 0;
             } else {
                 $io->error('Failed to send bundle report. Check your mail configuration.');

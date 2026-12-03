@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.3.0 (2026-12-03)
+
+### Wartung
+- Neu: Zeitplan für die Website-Wartung. Unter Upkeep > Wartung lassen sich Beginn und/oder Ende festlegen; die Website geht von selbst in Wartung bzw. wieder online (geprüft bei jedem Seitenaufruf, kein Cronjob nötig). Die Übersicht zeigt den Zeitplan.
+- Die Wartungsseite zeigt das geplante Ende („Voraussichtlich wieder erreichbar: …“, je Sprache anpassbar), lädt danach selbst neu und sendet `Retry-After` bis zu diesem Zeitpunkt.
+- Konsole: `upkeep:mode frontend on --until="+2 hours"` bzw. `--from=…`.
+- Wartungs-API: `set_frontend` nimmt optional `until` an; `status` liefert `frontend_start_at` und `frontend_end_at`.
+- Wartungs-API: `status=false`, `off` oder `no` schaltete die Wartung ein (einfacher Bool-Cast). `status` wird jetzt streng ausgewertet; fehlt der Parameter oder ist er ungültig, antwortet die API mit HTTP 400.
+
+### Proxy und CDN
+- Die Adresslisten von Cloudflare und Imperva lädt der Cronjob „IPS-Bereinigung“ (und `upkeep:ips:cleanup`) wöchentlich neu. Eine geladene Liste wird nur übernommen, wenn sie plausibel ist; sonst gilt die eingebaute.
+- Eine manuelle Bereichssperre, die einen vertrauenswürdigen Proxy oder ein CDN-Netz enthält, wird abgelehnt.
+- Der Hinweis auf einen unbekannten Proxy erscheint auch auf der Übersicht (nur Admins).
+
+### E-Mail-Schutz
+- Die mitgelieferten Code-Injection- und Spam-Muster schlugen bei gewöhnlichen Formulartexten an und blockierten die Mail, z. B. „Please include my order number“, „We require a quote“, „Heizungssystem (Gas)“, „Thanks; ideally Monday“ oder „Skills: JavaScript: 5 Jahre“. Die Muster verlangen jetzt Code-Kontext und Wortgrenzen. Beim Update werden unveränderte Standardmuster ersetzt; selbst geänderte bleiben.
+- Die Musterkategorien `bogus_code`, `apt_patterns`, `zero_day` und `email_specific` wurden angezeigt, aber nie ausgewertet. Sie entfallen.
+- Blockierte Inhalte führten entgegen der Dokumentation nach drei Treffern zur IP-Sperre durch das IPS. Zur Sperre zählen jetzt nur überschrittene Versandgrenzen und Header-Injection.
+- IPv6: Der Zähler für blockierte Versuche wurde nach einer Sperre nicht zurückgesetzt.
+- Eine IPS-Sperre hat Vorrang vor einem schwächeren Eintrag in der Mail-Blocklist.
+- Blocklist: Einträge gelten nur noch für ihren Typ. Typ `pattern` passt auf die ganze Adresse, mit `*` als Platzhalter (`*@spam.example`) oder als Teiltext.
+- Mitgelieferte Badwords: Bearbeiten schaltete den Status um, statt ihn zu setzen (Backend und API).
+- Badwords: Ein Regex-Eintrag ließ sich nicht in einfachen Text umwandeln.
+- Statistik: „Blockierte E-Mails“ zählte versendete Mails mit. Gezählt werden jetzt protokollierte Blockierungen.
+- API: Beim Ändern eines Blocklist-Eintrags ohne `type` wurde der Eintrag als E-Mail-Adresse behandelt. Der Typ bleibt jetzt erhalten, ein Typwechsel braucht einen neuen `entry`; Domains werden geprüft. Fehlversuche zählen bei IPv6 je /64-Netz.
+
+### Berichte
+- Sammelberichte: Dateien, die älter als das Intervall waren (z. B. vor dem Einrichten des Cronjobs), wurden nie versendet. Jetzt gehen alle offenen Berichte raus, höchstens 50 Anhänge je Mail, und gelöscht wird nur, was angehängt war.
+- `upkeep:mail-reporting:send-bundle` filterte strenger als der Cronjob und verlor dabei Stundendateien. Die Konsole nutzt jetzt dieselbe Logik.
+- Werte aus Anfragen (Adresse, Muster, User-Agent) erscheinen in Berichtsmails nicht mehr als Link oder Formatierung.
+
 ## 3.2.0 (2026-12-03)
 
 - Hinter einem CDN oder Proxy sperrte Upkeep den Proxy und damit alle Besucher, solange dessen Adresse nicht unter „Vertrauenswürdige Proxys“ eingetragen war: Alle Anfragen kamen scheinbar von wenigen Adressen, schon wenige Treffer oder das Anfragelimit lösten eine Sperre aus, und niemand konnte sich mehr anmelden. Neu:

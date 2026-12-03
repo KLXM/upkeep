@@ -256,12 +256,17 @@ class MailReporting
     }
 
     /**
-     * Markdown-sicherer Tabellenwert (keine Pipes/Zeilenumbrüche, HTML wird vom Parser escaped)
+     * Markdown-sicherer Tabellenwert: keine Pipes/Zeilenumbrüche, kein HTML, keine Links oder Hervorhebungen.
+     * URIs, Muster und User-Agents stammen von Angreifern; ohne Escaping würde aus [Text](https://…)
+     * ein klickbarer Link in einer echten Upkeep-Mail.
      */
     private static function cell(mixed $value): string
     {
         $value = is_scalar($value) ? (string) $value : (string) json_encode($value);
-        return str_replace(['|', "\r", "\n", '<', '>'], ['/', ' ', ' ', '&lt;', '&gt;'], mb_substr($value, 0, 500));
+        $value = str_replace(['|', "\r", "\n", '<', '>'], ['/', ' ', ' ', '&lt;', '&gt;'], mb_substr($value, 0, 500));
+        $value = (string) preg_replace('/([\\\\`*_\[\]()!~])/', '\\\\$1', $value);
+        // Automatische Verlinkung nackter URLs verhindern
+        return str_replace('://', ':&#47;&#47;', $value);
     }
 
     /**
@@ -525,36 +530,55 @@ class MailReporting
     public static function sendBundleReport(int $interval = 3600): bool
     {
         $fromTime = time() - max(300, $interval);
-        $sendFiles = [];
+        // Alle noch nicht versendeten Dateien (versendete werden gelöscht), älteste zuerst.
+        // Das Intervall begrenzt nur den Zeitraum für Fehler aus dem Systemlog.
+        $pending = [];
         foreach (self::getLogFiles() as $file) {
             // Abgeschaltete Ereignisarten werden nicht versendet und verworfen
             if (preg_match('/^\d+_([a-z_]+?)(?:_[0-9a-f]{6})?\.log\.json$/', $file, $m) && !self::isTypeEnabled($m[1])) {
                 rex_file::delete(self::getDataPath($file));
                 continue;
             }
-            $ts = (int) strtok($file, '_');
-            // Stundendateien beginnen vor dem Intervall, enthalten aber neue Einträge
-            if ($ts > $fromTime - 3600) {
-                $sendFiles[] = $file;
-            }
+            $pending[] = $file;
         }
+        sort($pending, SORT_NATURAL);
 
         $systemErrors = [];
         if (self::addon()->getConfig('mail_reporting_phpmailer_errors', 0)) {
             $systemErrors = self::collectSystemLogErrors((int) self::addon()->getConfig('mail_reporting_last_bundle', $fromTime));
         }
 
-        if ($sendFiles === [] && $systemErrors === []) {
+        if ($pending === [] && $systemErrors === []) {
             return true;
         }
 
+        // Je Mail höchstens 50 Anhänge; der Rest folgt in weiteren Mails (höchstens 5 pro Lauf)
+        $ok = true;
+        foreach (array_slice(array_chunk($pending, 50), 0, 5) ?: [[]] as $i => $sendFiles) {
+            $ok = self::sendBundleChunk($sendFiles, 0 === $i ? $systemErrors : []) && $ok;
+            if (!$ok) {
+                break;
+            }
+        }
+        if ($ok) {
+            self::addon()->setConfig('mail_reporting_last_bundle', time());
+        }
+        return $ok;
+    }
+
+    /**
+     * @param list<string> $sendFiles
+     * @param list<array<string, string>> $systemErrors
+     */
+    private static function sendBundleChunk(array $sendFiles, array $systemErrors): bool
+    {
         try {
             $paths = array_map(static fn ($f) => self::getDataPath($f), $sendFiles);
             $result = self::sendMarkdown(
                 'Upkeep Bundle Report - ' . count($sendFiles) . ' items',
                 self::generateBundleMarkdown($sendFiles, $systemErrors),
                 static function (rex_mailer $mail) use ($paths) {
-                    foreach (array_slice($paths, 0, 50) as $path) {
+                    foreach ($paths as $path) {
                         if (is_file($path)) {
                             $mail->addAttachment($path);
                         }
@@ -566,7 +590,6 @@ class MailReporting
                 foreach ($paths as $path) {
                     rex_file::delete($path);
                 }
-                self::addon()->setConfig('mail_reporting_last_bundle', time());
             }
             return $result;
         } catch (Throwable $e) {

@@ -40,6 +40,7 @@ if ('post' === rex_request_method() && '' !== rex_post('upk_action', 'string', '
     }
 }
 
+Upkeep::applySchedule();
 $frontendOn = (bool) $addon->getConfig('frontend_active', false);
 $backendOn = (bool) $addon->getConfig('backend_active', false);
 
@@ -54,6 +55,11 @@ if ($isAdmin && $notes) {
         . Ui::postButton('dismiss_notes', rex_i18n::rawMsg('upkeep_migration_dismiss'), 'upkeep_dashboard', [], 'btn-default btn-xs') . '</div>';
 }
 
+// ---------- Unbekannter Proxy vor der Website (nur Admins) ----------
+if ($isAdmin && null !== ($proxyHint = \KLXM\Upkeep\ClientIp::untrustedProxyHint())) {
+    echo rex_view::warning(rex_escape(rex_i18n::rawMsg('upkeep_set_proxy_untrusted', $proxyHint['ip'], $proxyHint['header'])));
+}
+
 // ---------- Kopf: Status der Website ----------
 if ($frontendOn) {
     $heroIcon = Ui::icon('fa-power-off', 'red');
@@ -63,6 +69,12 @@ if ($frontendOn) {
     $heroIcon = Ui::icon('fa-check', 'green');
     $heroTitle = rex_i18n::rawMsg('upkeep_dash_site_online');
     $heroText = rex_i18n::rawMsg('upkeep_dash_site_online_text');
+}
+$schedule = Upkeep::getSchedule();
+if ($frontendOn && $schedule['end'] > 0) {
+    $heroText .= ' ' . rex_i18n::rawMsg('upkeep_maint_schedule_ends', date('d.m.Y H:i', $schedule['end']));
+} elseif (!$frontendOn && $schedule['start'] > 0) {
+    $heroText .= ' ' . rex_i18n::rawMsg('upkeep_maint_schedule_planned', date('d.m.Y H:i', $schedule['start']), $schedule['end'] > 0 ? date('d.m.Y H:i', $schedule['end']) : rex_i18n::rawMsg('upkeep_maint_schedule_open_end'));
 }
 if ($backendOn) {
     $heroText .= ' ' . rex_i18n::rawMsg('upkeep_dash_backend_locked');
