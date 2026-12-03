@@ -559,6 +559,22 @@ class IntrusionPrevention
                 'severity' => 'high',
                 'body' => true,
             ],
+            // SQL-Injection-Techniken ohne SELECT … FROM: fehlerbasiert (EXTRACTVALUE/UPDATEXML), Zeichen-Verkettung
+            // (CHR(…)||, CHAR(…)+), zeitbasiert (SLEEP/PG_SLEEP/BENCHMARK/WAITFOR DELAY). Nur in der Adresse.
+            'sql_injection' => [
+                'regex' => '/\b(?:extractvalue|updatexml)[\s+]*\(|\bchr[\s+]*\([\s+]*\d+[\s+]*\)[\s+]*\|\||\bchar[\s+]*\([\s+]*\d+[\s+]*\)[\s+]*\+[\s+]*char[\s+]*\(|\b(?:pg_sleep|sleep|benchmark)[\s+]*\([\s+]*\d|\bwaitfor[\s+]+(?:delay|time)[\s+]*[\'"]/i',
+                'label' => 'SQL-Injection (EXTRACTVALUE, CHR(…)||, SLEEP …)',
+                'severity' => 'critical',
+                'body' => false,
+            ],
+            // SQL-Injection-Sonden: Spaltenzahl abtasten (ORDER BY 1000--), Bool-Vergleich mit Kommentar oder
+            // Anführungszeichen (' AND 'x'='x, 1 AND 1=1--). Nur in der Adresse.
+            'sql_probe' => [
+                'regex' => '/\b(?:order|group)[\s+]+by[\s+]+\d+[\s+]*(?:--|#|\/\*)|[\'"][\s+)]*\b(?:and|or)\b[\s+(]+[\'"]([^\'"]{1,20})[\'"][\s+]*=[\s+]*[\'"]\1|\b(?:and|or)\b[\s+(]+(\d+)[\s+]*=[\s+]*\2[\s+)]*(?:--|#|\/\*)/i',
+                'label' => 'SQL-Injection-Sonde (ORDER BY n--, \' AND \'x\'=\'x)',
+                'severity' => 'high',
+                'body' => false,
+            ],
             // PHP-Stream-Wrapper (Datei-Einbindung) – in der Adresse über die Standardmuster, hier nur im Rumpf
             'php_wrapper' => [
                 'regex' => '~(?<![a-z])(?:php://(?:filter|input)|expect://|phar://)~i',
@@ -577,7 +593,8 @@ class IntrusionPrevention
     private static function matchSignatures(string $value, bool $body = false): ?array
     {
         if ($value === '' || (!str_contains($value, '$') && !str_contains($value, '%') && !str_contains($value, '(')
-            && !str_contains($value, '.') && !str_contains($value, ':') && !str_contains($value, '['))) {
+            && !str_contains($value, '.') && !str_contains($value, ':') && !str_contains($value, '[')
+            && !str_contains($value, '+') && !str_contains($value, "'") && !str_contains($value, '-'))) {
             return null;
         }
         $candidates = [$value];

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.2 (2026-12-03)
+
+- Intrusion Prevention: neue Signaturen für SQL-Injection in der Adresse, die bisher nicht erkannt wurden, weil sie ohne `SELECT … FROM` bzw. `UNION SELECT` auskommen:
+  - fehlerbasiert (`EXTRACTVALUE(…)`, `UPDATEXML(…)`), Zeichen-Verkettung (`CHR(113)||…`, `CHAR(113)+CHAR(…)`), zeitbasiert (`SLEEP(5)`, `PG_SLEEP`, `BENCHMARK`, `WAITFOR DELAY`) – kritisch, sofortige Sperre.
+  - Sonden: Spaltenzahl abtasten (`ORDER BY 1000--`), Bool-Vergleiche (`' AND 'x'='x`, `1 AND 1=1--`) – hoch.
+  - Gegen den Zugriffsverlauf einer großen Website geprüft (175.000 verschiedene Adressen): keine Fehltreffer.
+- Intrusion Prevention: Signaturen werden jetzt auch in Adressen gesucht, die nur `+`, `'` oder `-` enthalten. Mit `+` statt `%20` kodierte Angriffe (`?id=1+ORDER+BY+1--`) wurden vorher gar nicht erst geprüft.
+
 ## 3.1.1 (2026-11-04)
 
 - Formularschutz: Ausnahmen lassen sich unter Einstellungen > Formularschutz selbst festlegen:
