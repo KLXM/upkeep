@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.2 (2026-12-05)
+
+### Behoben
+- Einstellungen: Der Hinweis auf einen unbekannten Proxy erschien auch, wenn ein Webserver-Proxy davor (z. B. nginx vor Apache unter Plesk) `X-Forwarded-For` mit derselben Adresse wie `REMOTE_ADDR` setzt. Dann ist die Besucher-IP bereits richtig – kein Hinweis mehr. Die Ermittlung der Besucher-IP selbst ist unverändert.
+
 ## 3.6.1 (2026-12-05)
 
 ### Behoben
