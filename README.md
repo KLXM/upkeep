@@ -31,7 +31,7 @@ Bei der Neuinstallation wird ein zufälliges Passwort für die Wartungsseite erz
 
 ### Update von 2.x
 
-Das Update übernimmt alle Einstellungen, Tabellen und Daten automatisch. Nach dem Update zeigt die Übersicht Admins einmal, was sich geändert hat.
+Das Update übernimmt alle Einstellungen, Tabellen und Daten automatisch. Was sich gegenüber 2.x ändert, steht in der folgenden Tabelle – bitte vor dem Update lesen (die Übersicht zeigt dazu keinen Hinweis mehr).
 
 | Was | Verhalten in 3.0 |
 |---|---|
