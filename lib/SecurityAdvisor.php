@@ -268,8 +268,8 @@ class SecurityAdvisor
         try {
             $addon = \rex_addon::get('upkeep');
             
-            // CSP in der Addon-Konfiguration aktivieren
-            $addon->setConfig('csp_enabled', true);
+            // Backend-CSP durchsetzen (Schutz > Content Security Policy)
+            Csp::setMode('backend', 'enforce');
             
             $result['success'] = true;
             $result['message'] = $this->addon->i18n('upkeep_csp_success');
@@ -294,8 +294,7 @@ class SecurityAdvisor
         try {
             $addon = \rex_addon::get('upkeep');
             
-            // CSP in der Addon-Konfiguration deaktivieren
-            $addon->setConfig('csp_enabled', false);
+            Csp::setMode('backend', 'off');
             
             $result['success'] = true;
             $result['message'] = $this->addon->i18n('upkeep_csp_disable_success');
@@ -312,24 +311,7 @@ class SecurityAdvisor
      */
     public static function generateCSPHeader(): string
     {
-        $csp = [
-            'default-src' => ["'self'"],
-            'base-uri' => ["'self'"],
-            'img-src' => ["'self'", 'data:', 'https:'],
-            'script-src' => ["'self'", "'unsafe-inline'", "'unsafe-eval'"], // Backend braucht inline scripts
-            'style-src' => ["'self'", "'unsafe-inline'"], // Backend braucht inline styles
-            'object-src' => ["'none'"],
-            'frame-ancestors' => ["'self'"],
-            'form-action' => ["'self'"],
-            'connect-src' => ["'self'"] // Für AJAX-Requests
-        ];
-        
-        $cspString = [];
-        foreach ($csp as $directive => $sources) {
-            $cspString[] = $directive . ' ' . implode(' ', $sources);
-        }
-        
-        return implode('; ', $cspString);
+        return Csp::policy('', false, false, 'backend');
     }
 
 
@@ -1096,17 +1078,22 @@ class SecurityAdvisor
      */
     private function checkContentSecurityPolicy(): void
     {
-        // Prüfe ob Backend-CSP in der Upkeep-Konfiguration aktiviert ist
-        $cspEnabled = \rex_addon::get('upkeep')->getConfig('csp_enabled', false);
-        
-        // Für Backend-only CSP zählt nur die Konfiguration
-        $score = $cspEnabled ? 10 : 0;
-        $status = $cspEnabled ? 'success' : 'info';
+        // Backend: Schalter der Empfehlungen; Frontend: Schutz > Content Security Policy
+        $cspEnabled = 'off' !== Csp::mode('backend');
+        $frontendMode = Csp::mode('frontend');
+
+        $score = ($cspEnabled ? 5 : 0) + match ($frontendMode) { 'enforce' => 5, 'report' => 2, default => 0 };
+        $status = 10 === $score ? 'success' : ($score > 0 ? 'warning' : 'info');
 
         $recommendations = [];
         if (!$cspEnabled) {
             $recommendations[] = 'Aktivieren Sie Content Security Policy für das Backend';
             $recommendations[] = 'CSP schützt das Backend vor XSS-Angriffen';
+        }
+        if ('off' === $frontendMode) {
+            $recommendations[] = 'Frontend-CSP unter Schutz > Content Security Policy im Modus „Nur melden“ starten und mit dem Scanner prüfen';
+        } elseif ('report' === $frontendMode) {
+            $recommendations[] = 'Frontend-CSP meldet nur: nach Auswertung der Meldungen auf „Durchsetzen“ stellen';
         }
 
         $this->results['checks']['content_security_policy'] = [
@@ -1116,11 +1103,11 @@ class SecurityAdvisor
             'score' => $score,
             'details' => [
                 'backend_csp_enabled' => $cspEnabled,
+                'frontend_csp_mode' => $frontendMode,
                 'generated_csp' => $cspEnabled ? self::generateCSPHeader() : null,
-                'scope' => 'Backend only - protects admin area'
             ],
             'recommendations' => $recommendations,
-            'description' => 'CSP schützt das REDAXO Backend vor XSS und Code-Injection-Angriffen.'
+            'description' => 'CSP schützt Website und REDAXO-Backend vor XSS und Code-Injection-Angriffen.'
         ];
     }
 

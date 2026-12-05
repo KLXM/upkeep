@@ -246,6 +246,18 @@ Oder unter Einstellungen > Formularschutz:
 
 Abgewiesene Einsendungen sehen Sie unter Upkeep > Schutz > Formulare.
 
+### Content Security Policy
+
+Schutz > Content Security Policy (nur Admins) legt fest, von wo Seiten Skripte, Stile, Bilder, Videos und Frames laden dürfen – getrennt für **Website** und **Backend**, jeweils im Modus *Aus*, *Nur melden* (Report-Only: nichts wird blockiert, Browser melden Verstöße) oder *Durchsetzen*.
+
+- **Website:** Grundrichtlinie „nur der eigene Server, keine Inline-Skripte“; Inline-Stile per Schalter (Standard an, nötig für Editor-Inhalte). Zusätzliche Quellen je Zeile, z. B. `frame-src https://www.youtube-nocookie.com`. Optional weitere Sicherheits-Header (nosniff, Referrer-Policy, Permissions-Policy). Standard: aus.
+- **Backend:** unverändert die Richtlinie aus 2.x (Schalter in den Empfehlungen = *Durchsetzen*). Sie erlaubt Inline-Skripte, sperrt aber Skripte und Verbindungen zu fremden Servern – AddOns, die z. B. Karten oder CDN-Skripte laden, brauchen eine zusätzliche Quelle. Zum Prüfen *Nur melden* wählen und normal arbeiten.
+- **Scanner:** lädt die Seiten der Sitemap (je Bereich eine Auswahl) im Browser des Admins mit der aktuellen Richtlinie als Report-Only. Gilt 2 Stunden nur für diesen Browser (Cookie), Besucher merken nichts. Ergebnis: Verstöße je Direktive und Quelle mit Vorschlag und Knopf *Erlauben*; Inline-Skripte und `eval` werden nie freigegeben, sondern als „im Code beheben“ gemeldet.
+  Was der Scanner nicht selbst kann, zeigt er unter **Braucht Ihre Hilfe**: Inhalte nach Klick (Videos, Einwilligung, Einbettungen, Formulare), Anmeldung, Seiten ohne Richtlinie (andere Software, Zwischenspeicher, PHP-Ausgabe vor den Kopfzeilen), andere Domains, Seiten, die nicht im Frame laden. *Öffnen und bedienen* öffnet die Seite mit der Testrichtlinie; Meldungen landen im Scan.
+- **Meldungen:** Verstöße aus dem Betrieb (`report-uri`, öffentlicher Endpunkt `rex-api-call=upkeep_csp_report`, nur POST/JSON bis 16 KB, entdoppelt, höchstens 2 MB). Browser-Erweiterungen werden ausgefiltert.
+
+Empfohlener Ablauf: *Nur melden* → Scanner → Seiten unter „Braucht Ihre Hilfe“ bedienen → Quellen erlauben bzw. Inline-Code auslagern → einige Tage Meldungen beobachten → *Durchsetzen*.
+
 ### E-Mail-Schutz
 
 Prüft E-Mails, die im Frontend über PHPMailer verschickt werden: Spam-Wörter, Sperrliste (E-Mail, Domain, IP), Muster gegen Code- und Header-Injection, Versandgrenzen je IP. Geprüft werden nur Inhalte, die aus Besucher-Eingaben stammen – nicht die eigenen E-Mail-Vorlagen. Blockierte E-Mails werden nicht versendet (`send()` liefert `false`), die Seite läuft normal weiter. Listen und Ereignisse: Upkeep > Schutz > E-Mail.
@@ -339,6 +351,7 @@ Datenbank-Zugangsdaten, E-Mail-Adressen und Server-Software werden nicht ausgege
 | `UPKEEP_FORM_SPAM_REJECTED` | Formularschutz weist eine Einsendung ab | Formular, Gründe, Punkte |
 | `UPKEEP_ALLOWED_PATHS` | Wartung im Frontend | Liste von Pfaden, die trotz Wartung erreichbar bleiben |
 | `UPKEEP_IPS_SCANNER_AGENTS` | IPS prüft den User-Agent | Liste der Scanner-Kennungen (ganze Wörter, ohne Groß-/Kleinschreibung) zum Ergänzen oder Entfernen |
+| `UPKEEP_CSP_POLICY` | Content Security Policy wird gebaut | Array Direktive => Quellen; Parameter `scope` (`frontend`/`backend`) |
 
 ```php
 rex_extension::register('UPKEEP_ALLOWED_PATHS', static function (rex_extension_point $ep) {
@@ -356,6 +369,17 @@ rex_extension::register('UPKEEP_IPS_SCANNER_AGENTS', static function (rex_extens
     $agents[] = 'mein-scanner';                                 // ergänzen (mindestens 3 Zeichen)
     return array_values(array_diff($agents, ['qualys']));       // entfernen
 });
+```
+
+Quellen für die Content Security Policy aus einem AddOn (im `boot.php`), Seiten mit eigener Richtlinie:
+
+```php
+if (class_exists(KLXM\Upkeep\Csp::class)) {
+    KLXM\Upkeep\Csp::allow('frame-src', 'https://www.youtube-nocookie.com', 'mein_addon');          // Website
+    KLXM\Upkeep\Csp::allow('script-src', 'https://cdn.example.org', 'mein_addon', 'backend');     // Backend ('both' = beide)
+}
+// in einer Antwort mit eigener CSP-Kopfzeile:
+KLXM\Upkeep\Csp::skip();
 ```
 
 ### Klassen (Auswahl)

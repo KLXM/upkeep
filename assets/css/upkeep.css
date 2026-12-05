@@ -531,3 +531,18 @@ details.upk-group[open] > summary { border-bottom: 1px solid var(--upk-sep); }
 .upk-explain p { margin: 0 0 4px; }
 .upk-explain ul { margin: 0 0 8px; padding-left: 18px; }
 .upk-explain code { font-size: 11px; color: var(--upk-text); background: var(--upk-bg-soft); border: 1px solid var(--upk-border); border-radius: 4px; padding: 1px 4px; display: inline-block; max-width: 100%; white-space: normal; word-break: normal; overflow-wrap: anywhere; vertical-align: baseline; }
+
+/* Content Security Policy: Scanner und Ergebnisse */
+.upk-csp-progress { padding: 14px 16px; }
+.upk-csp-progress-track { height: 8px; border-radius: 4px; background: var(--upk-bg-soft); overflow: hidden; }
+.upk-csp-progress-bar { width: 0; height: 100%; background: var(--upk-accent); transition: width .2s; }
+.upk-csp-progress-label { margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+.upk-csp-progress-log { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--upk-muted); }
+.upk-csp-stage { position: fixed; top: 0; left: -3000px; width: 1280px; height: 900px; overflow: hidden; pointer-events: none; }
+.upk-csp-policy { margin: 0; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; font-size: 12px; background: var(--upk-bg-soft); border: 1px solid var(--upk-border); border-radius: 6px; }
+.upk-csp-sources { width: 100%; font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.upk-csp-limits { margin: 0; padding-left: 18px; }
+.upk-csp-limits li { margin: 4px 0; }
+.upk-csp-actions { white-space: nowrap; text-align: right; }
+.upk-csp-actions .upk-inline-form { display: inline-block; margin-left: 4px; }
+.upk-csp-pages { margin: 0; padding: 0; list-style: none; font-size: 12px; }

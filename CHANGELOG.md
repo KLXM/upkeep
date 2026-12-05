@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.0 (2026-12-05)
+
+### Content Security Policy
+- Neu: **Schutz > Content Security Policy** (nur Admins) für Website und Backend, je Aus / Nur melden / Durchsetzen. Website: Grundrichtlinie nur eigener Server ohne Inline-Skripte, Inline-Stile per Schalter, zusätzliche Quellen, optional weitere Sicherheits-Header (nosniff, Referrer-Policy, Permissions-Policy). Standardmäßig aus.
+- Neu: **Scanner** im Backend. Lädt die Seiten der Sitemap im Browser des Admins mit Testrichtlinie (Report-Only, nur für diesen Browser, 2 Stunden), fasst Verstöße mit Vorschlag zusammen (*Erlauben*, Inline-Code auslagern, Inline-Stile erlauben, ignorieren) und zeigt unter „Braucht Ihre Hilfe“, was er nicht selbst prüfen kann – Videos/Einwilligung/Einbettungen nach Klick, Formulare, Anmeldung, Seiten ohne Richtlinie, andere Domains – mit Knopf zum Öffnen und Bedienen.
+- Neu: Verstöße aus dem Betrieb (Endpunkt `upkeep_csp_report`, begrenzt und entdoppelt), getrennt für Website und Backend.
+- Backend-CSP: Richtlinie unverändert aus 2.x, der Schalter in den Empfehlungen entspricht *Durchsetzen*. Neu sind *Nur melden* und zusätzliche Quellen – z. B. für AddOns, die Skripte oder Daten von fremden Servern laden.
+- API für AddOns: `Csp::allow($direktive, $quelle, $addon, $bereich)`, `Csp::skip()`, Extension Point `UPKEEP_CSP_POLICY`.
+- Empfehlungen werten auch die Website-CSP.
+
 ## 3.5.0 (2026-12-05)
 
 ### Schutz (IPS)

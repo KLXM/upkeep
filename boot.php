@@ -65,6 +65,9 @@ rex_extension::register('PACKAGES_INCLUDED', static function () use ($addon, $sa
         if ('protection' === rex_be_controller::getCurrentPagePart(2) && 'stats' === rex_be_controller::getCurrentPagePart(3)) {
             rex_view::addCssFile($addon->getAssetsUrl('css/stats.css'));
         }
+        if ('protection' === rex_be_controller::getCurrentPagePart(2) && 'csp' === rex_be_controller::getCurrentPagePart(3)) {
+            rex_view::addJsFile($addon->getAssetsUrl('js/csp-scanner.js'));
+        }
     }
 
     // Menü: nur aktive Wartung wird angezeigt – ruhig, ohne Zähler
@@ -155,18 +158,6 @@ if (rex_addon::get('phpmailer')->isAvailable()) {
     });
 }
 
-// Content-Security-Policy für das Backend (wird über die Empfehlungen eingeschaltet)
-if (rex::isBackend() && $addon->getConfig('csp_enabled', false)) {
-    // Unverändert aus 2.x, damit bestehende Backends nach dem Update weiter funktionieren
-    $rules = [
-        'script-src' => ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
-        'style-src' => ["'self'", "'unsafe-inline'"],
-        'base-uri' => ["'self'"],
-        'object-src' => ["'none'"],
-        'frame-ancestors' => ["'self'"],
-        'form-action' => ["'self'"],
-        'img-src' => ["'self'", 'data:', 'https:'],
-        'connect-src' => ["'self'"],
-    ];
-    rex_response::setHeader('Content-Security-Policy', implode('; ', array_map(static fn ($k, $v) => $k . ' ' . implode(' ', $v), array_keys($rules), $rules)));
-}
+// Content-Security-Policy für Frontend und Backend (Schutz > Content Security Policy). Backend ohne eigene
+// Einstellung: Schalter aus 2.x bzw. den Empfehlungen (csp_enabled), Richtlinie unverändert.
+$safe(static fn () => KLXM\Upkeep\Csp::register());
