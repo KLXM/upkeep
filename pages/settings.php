@@ -15,6 +15,10 @@ if (!rex::requireUser()->isAdmin()) {
     echo rex_view::error(rex_escape(rex_i18n::rawMsg('upkeep_set_admin_only')));
     return;
 }
+// Vorschau der freundlichen Seite für die Suche nach fremden CMS (neues Fenster)
+if ('' !== ($probePreview = rex_get('probe_preview', 'string', ''))) {
+    \KLXM\Upkeep\ProbePage::send($probePreview, true);
+}
 $sections = SettingsSections::all();
 $section = rex_request('section', 'string', 'general');
 if (!isset($sections[$section])) {
@@ -366,6 +370,13 @@ foreach ($def['actions'] ?? [] as $action) {
     switch ($action) {
         case 'ips_cleanup':
             $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_ips_cleanup'), $btn(rex_i18n::rawMsg('upkeep_set_tool_run'), rex_i18n::rawMsg('upkeep_set_tool_ips_cleanup_confirm')), rex_i18n::rawMsg('upkeep_set_tool_ips_cleanup_help'));
+            break;
+        case 'probe_preview':
+            $links = [];
+            foreach (\KLXM\Upkeep\ProbePage::systems() as $system) {
+                $links[] = '<a class="btn btn-default btn-sm" target="_blank" rel="noopener" href="' . rex_url::backendPage('upkeep/settings', ['probe_preview' => $system]) . '">' . rex_escape($system) . '</a>';
+            }
+            $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_probe_preview'), implode(' ', $links), rex_i18n::rawMsg('upkeep_set_tool_probe_preview_help'));
             break;
         case 'geoip_update':
             $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_geoip'), $btn(rex_i18n::rawMsg('upkeep_set_tool_run')), rex_i18n::rawMsg('upkeep_set_tool_geoip_help'));
