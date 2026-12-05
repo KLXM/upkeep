@@ -1518,11 +1518,6 @@ upkeep_perm_mail_security = Upkeep: E-Mail-Schutz verwalten
 upkeep_perm_advisor = Upkeep: Empfehlungen einsehen und prüfen
 upkeep_perm_reporting = Upkeep: Berichte
 upkeep_install_password = Für die Wartungsseite wurde ein zufälliges Passwort erzeugt: {0} – bitte notieren Sie es. Gespeichert wird nur ein Hash; ein neues Passwort setzen Sie unter Upkeep > Einstellungen > Wartung.
-upkeep_migration_title = upkeep wurde auf Version 3 aktualisiert. Bitte beachten Sie:
-upkeep_migration_password_hashed = Das Passwort der Wartungsseite wird jetzt nur noch verschlüsselt gespeichert. Es funktioniert weiter wie bisher, kann aber nicht mehr angezeigt werden.
-upkeep_migration_bypass_secret_changed = Der Umgehungs-Link der Wartungsseite braucht jetzt einen geheimen Wert. Den neuen Link finden Sie unter Einstellungen > Wartung – alte Links wie ?access=1 funktionieren nicht mehr.
-upkeep_migration_roles_migrated = Die Rechte bestehender Rollen wurden auf die neuen Bereiche übertragen. Prüfen Sie bei Bedarf die Rollen unter Benutzer > Rollen.
-upkeep_migration_dismiss = Verstanden
 upkeep_dash_site_online = Die Website ist online
 upkeep_dash_site_online_text = Besucher sehen die Website ganz normal.
 upkeep_dash_site_maintenance = Die Website ist im Wartungsmodus

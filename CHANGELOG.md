@@ -1,5 +1,10 @@
 # Changelog
 
+## Nächste Version (unveröffentlicht)
+
+### Geändert
+- Der Hinweis „upkeep wurde auf Version 3 aktualisiert“ (Wartungspasswort verschlüsselt, Umgehungs-Link mit geheimem Wert, Rechte übertragen) erscheint nicht mehr in der Übersicht; vorhandene Hinweise werden beim Update entfernt. Die Hinweise zum Update von 2.x stehen weiter in der README.
+
 ## 3.6.2 (2026-12-05)
 
 ### Behoben

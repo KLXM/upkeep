@@ -44,9 +44,8 @@ final class Migration
             }
         }
 
-        if ($notes) {
-            $addon->setConfig('migration_notes', array_values(array_unique(array_merge((array) $addon->getConfig('migration_notes', []), $notes))));
-        }
+        // Hinweis „auf Version 3 aktualisiert“ im Dashboard entfällt seit 3.6.3; alte Einträge entfernen
+        $addon->removeConfig('migration_notes');
 
         return $notes;
     }

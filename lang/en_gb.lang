@@ -1503,11 +1503,6 @@ upkeep_perm_mail_security = Upkeep: Manage email protection
 upkeep_perm_advisor = Upkeep: View and run recommendations
 upkeep_perm_reporting = Upkeep: Reports
 upkeep_install_password = A random password was generated for the maintenance page: {0} – please make a note of it. Only a hash is stored; to set a new password, go to Upkeep > Settings > Maintenance.
-upkeep_migration_title = upkeep has been updated to version 3. Please note:
-upkeep_migration_password_hashed = The maintenance page password is now stored encrypted only. It works as before, but can no longer be displayed.
-upkeep_migration_bypass_secret_changed = The maintenance page bypass link now needs a secret value. You can find the new link under Settings > Maintenance – old links such as ?access=1 no longer work.
-upkeep_migration_roles_migrated = The permissions of existing roles have been transferred to the new areas. If needed, check the roles under Users > Roles.
-upkeep_migration_dismiss = Got it
 upkeep_dash_site_online = The website is online
 upkeep_dash_site_online_text = Visitors see the website as normal.
 upkeep_dash_site_maintenance = The website is in maintenance mode
