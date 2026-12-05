@@ -5,12 +5,14 @@ Wartung, Schutz und Überblick für REDAXO-Websites – in einem AddOn, übersic
 - **Übersicht für alle:** Admins, Redakteure und Kunden sehen dieselbe Startseite – mit den Kacheln, die zu ihrer Rolle passen.
 - **Wartung:** Website oder Backend sperren, mit Passwort, freigegebenen IPs oder geheimem Vorschau-Link. Auch je Domain (YRewrite).
 - **Schutz (IPS):** erkennt Angriffe und sperrt auffällige Adressen. Gesperrte Menschen können sich auf dem Sperrbildschirm selbst freischalten (ALTCHA).
+- **Guard:** derselbe Schutz für Software außerhalb von REDAXO im selben Webroot, z. B. ein Forum (fertig für Flarum 2).
+- **Content Security Policy:** Richtlinie für Website und Backend, mit Scanner und Meldungen aus dem Betrieb.
 - **Formularschutz:** schützt YForm-Formulare im Frontend vor Spam, Bots und KI-Agenten – ohne zusätzliches Feld und ohne Captcha.
 - **E-Mail-Schutz:** prüft E-Mails, die über die Website verschickt werden.
 - **Weiterleitungen:** Domains und Adressen umleiten.
 - **Empfehlungen:** ruhige Hinweise zu Sicherheit und Betrieb, geprüft auf Knopfdruck oder per Cronjob.
 - **Speicher:** wie in macOS – Bilder, Videos, Dokumente, Datenbank, Cache, Backups auf einen Blick.
-- **Berichte und Schnittstellen:** E-Mail-Berichte, Wartungs-API, System-Health-API.
+- **Berichte und Schnittstellen:** E-Mail-Berichte, Wartungs-API, System-Health-API, CSP-Meldungen.
 
 ![Upkeep: Übersicht mit Status, Schutz, Formularen, Empfehlungen und Speicher](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-overview.png)
 
@@ -288,7 +290,7 @@ Zeigt den Speicherverbrauch der Website als Balken mit Legende: Bilder, Videos, 
 | `upkeep[advisor]` | Empfehlungen einsehen und prüfen |
 | `upkeep[reporting]` | Berichte |
 
-Einstellungen, Backend-Sperre, die Schutz-Statistik und das Übernehmen von Empfehlungen sind Admins vorbehalten.
+Einstellungen, Backend-Sperre, die Schutz-Statistik, die Content Security Policy und das Übernehmen von Empfehlungen sind Admins vorbehalten.
 
 ## Konsole und Cronjobs
 
@@ -322,6 +324,10 @@ curl -X POST -H "Authorization: Bearer <token>" -d "action=set_frontend&status=1
 ```
 
 Alternativ Header `X-Upkeep-Token`. Der Parameter `token` in der Adresse funktioniert noch, ist aber **veraltet** und wird in einer späteren Version entfernt: Adressen mit Token landen in Server-Logs, Verläufen und Referrern. Bitte auf einen der Header umstellen.
+
+### CSP-Meldungen
+
+`POST index.php?rex-api-call=upkeep_csp_report` – Ziel der `report-uri` der Content Security Policy; Browser senden ohne Anmeldung. Nimmt nur JSON bis 16 KB an (höchstens 20 Meldungen je Aufruf), antwortet immer `204` ohne Inhalt. Gleiche Meldungen werden höchstens einmal je Stunde gespeichert, die Liste ist auf 2 MB begrenzt.
 
 ### System-Health-API
 
