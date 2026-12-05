@@ -5,6 +5,8 @@ namespace KLXM\Upkeep;
 use rex_addon;
 use Throwable;
 
+// Diese Klasse wird auch ohne REDAXO geladen (standalone/guard.php): rex_addon nur innerhalb von try nutzen.
+
 /**
  * Ermittelt die echte Client-IP.
  *
@@ -366,11 +368,48 @@ final class ClientIp
      */
     private static function cdnRanges(): array
     {
+        if (self::$cdnOverride !== null) {
+            return self::$cdnOverride;
+        }
         return class_exists(CdnRanges::class) ? CdnRanges::get() : self::KNOWN_CDNS;
     }
 
     /** @var array{list: array<int, string>, cdn: bool, private: bool}|null */
     private static ?array $trustedCache = null;
+
+    /** Fest vorgegebene Einstellungen (Guard ohne REDAXO), sonst null = aus der AddOn-Konfiguration */
+    private static ?array $trustOverride = null;
+
+    /** @var array<string, list<string>>|null */
+    private static ?array $cdnOverride = null;
+
+    /**
+     * Gibt Proxy-Vertrauen und CDN-Listen fest vor – für den Guard, der ohne REDAXO läuft
+     * und den Stand aus dem exportierten Abbild liest. Setzt den Cache zurück.
+     *
+     * @param array{list?: array<int, string>, cdn?: bool, private?: bool} $trust
+     * @param array<string, list<string>>|null $cdnRanges null = eingebaute bzw. geladene Listen
+     */
+    public static function configure(array $trust, ?array $cdnRanges = null): void
+    {
+        self::$trustOverride = [
+            'list' => array_values(array_map('strval', (array) ($trust['list'] ?? []))),
+            'cdn' => (bool) ($trust['cdn'] ?? true),
+            'private' => (bool) ($trust['private'] ?? true),
+        ];
+        self::$cdnOverride = $cdnRanges;
+        self::reset();
+    }
+
+    /**
+     * Aktuelle Einstellungen für das Abbild des Guards.
+     *
+     * @return array{trust: array{list: array<int, string>, cdn: bool, private: bool}, cdn_ranges: array<string, list<string>>}
+     */
+    public static function exportSettings(): array
+    {
+        return ['trust' => self::trustConfig(), 'cdn_ranges' => self::cdnRanges()];
+    }
 
     /**
      * @return array{list: array<int, string>, cdn: bool, private: bool}
@@ -379,6 +418,9 @@ final class ClientIp
     {
         if (self::$trustedCache !== null) {
             return self::$trustedCache;
+        }
+        if (self::$trustOverride !== null) {
+            return self::$trustedCache = self::$trustOverride;
         }
         try {
             $addon = rex_addon::get('upkeep');

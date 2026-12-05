@@ -95,6 +95,12 @@ final class SettingsSections
                         ['key' => 'ips_strict_limit', 'type' => 'number', 'default' => 200, 'min' => 5, 'max' => 100000],
                         ['key' => 'ips_burst_window', 'type' => 'number', 'default' => 60, 'min' => 10, 'max' => 3600],
                     ]],
+                    ['title' => 'upkeep_set_group_guard', 'note' => 'upkeep_set_group_guard_note', 'fields' => [
+                        ['key' => 'guard_active', 'type' => 'switch', 'default' => 0],
+                        ['key' => 'guard_fail_limit', 'type' => 'number', 'default' => 10, 'min' => 1, 'max' => 1000],
+                        ['key' => 'guard_fail_window', 'type' => 'number', 'default' => 900, 'min' => 60, 'max' => 86400],
+                        ['key' => 'guard_fail_block', 'type' => 'number', 'default' => 3600, 'min' => 60, 'max' => 2592000],
+                    ]],
                     ['title' => 'upkeep_set_group_logging', 'fields' => [
                         ['key' => 'ips_threat_log_retention_days', 'type' => 'number', 'default' => 30, 'min' => 1, 'max' => 365],
                         ['key' => 'ips_cleanup_auto', 'type' => 'switch', 'default' => 1],
@@ -103,7 +109,7 @@ final class SettingsSections
                         ['key' => 'ips_debug_mode', 'type' => 'switch', 'default' => 0],
                     ]],
                 ],
-                'actions' => ['ips_cleanup', 'geoip_update'],
+                'actions' => ['ips_cleanup', 'geoip_update', 'guard_sync'],
             ],
             'forms' => [
                 'icon' => 'fa-wpforms', 'color' => 'green', 'state' => 'form_protection_active',

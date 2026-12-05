@@ -147,6 +147,10 @@ if ('post' === rex_request_method()) {
         if ('forms' === $section && in_array('formular', $excluded, true)) {
             $errors[] = rex_i18n::rawMsg('upkeep_set_exclude_warn_default');
         }
+        // Guard (Software außerhalb von REDAXO): Einstellungen sofort ins Abbild übernehmen
+        if (in_array($section, ['general', 'ips', 'maintenance'], true)) {
+            \KLXM\Upkeep\GuardSync::export();
+        }
         $messages[] = $errors
             ? rex_view::warning(rex_escape(rex_i18n::rawMsg('upkeep_set_saved_with_errors')) . '<br>' . implode('<br>', array_map('rex_escape', $errors)))
             : rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_set_saved')));
@@ -202,6 +206,12 @@ if ('post' === rex_request_method()) {
                     $sql->setQuery('DELETE FROM ' . rex::getTable('upkeep_mail_blocklist') . ' WHERE expires_at IS NOT NULL AND expires_at < ?', [date('Y-m-d H:i:s')]);
                     $deleted += $sql->getRows();
                     $messages[] = rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_set_mail_cleanup_done', (string) $deleted)));
+                    break;
+                case 'guard_sync':
+                    $result = \KLXM\Upkeep\GuardSync::sync();
+                    $messages[] = $result['exported'] || !\KLXM\Upkeep\GuardSync::isActive()
+                        ? rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_set_tool_guard_done', (string) $result['events'], (string) $result['blocks'])))
+                        : rex_view::error(rex_escape(rex_i18n::rawMsg('upkeep_set_action_failed')));
                     break;
                 case 'report_test':
                     $messages[] = MailReporting::sendTestEmail() ? rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_mail_reporting_test_sent'))) : rex_view::error(rex_escape(rex_i18n::rawMsg('upkeep_mail_reporting_test_failed')));
@@ -362,6 +372,27 @@ foreach ($def['actions'] ?? [] as $action) {
             break;
         case 'mail_cleanup':
             $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_mail_cleanup'), $btn(rex_i18n::rawMsg('upkeep_set_tool_mail_cleanup_30'), rex_i18n::rawMsg('upkeep_set_tool_ips_cleanup_confirm'), ['days' => 30]), rex_i18n::rawMsg('upkeep_set_tool_mail_cleanup_help'));
+            break;
+        case 'guard_sync':
+            if (!\KLXM\Upkeep\GuardSync::isActive()) {
+                break;
+            }
+            $guard = \KLXM\Upkeep\GuardSync::status();
+            $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_guard'), $btn(rex_i18n::rawMsg('upkeep_set_tool_run')), rex_i18n::rawMsg(
+                'upkeep_set_tool_guard_help',
+                $guard['generated'] ? date('d.m.Y H:i:s', $guard['generated']) : '–',
+                (string) $guard['pending'],
+                (string) $guard['queue_bytes'],
+            ));
+            $standalone = rex_path::addon('upkeep', 'standalone/');
+            $snippetPhp = "\$upkeepGuard = '" . $standalone . "guard.php';\nif (is_file(\$upkeepGuard)) {\n    require_once \$upkeepGuard;\n    \\KLXM\\Upkeep\\Guard::protect();\n    \\KLXM\\Upkeep\\Guard::useRealRemoteAddr();\n}";
+            $snippetFlarum = "\$upkeepGuard = '" . $standalone . "flarum/extend.php';\n\nreturn array_merge(is_file(\$upkeepGuard) ? require \$upkeepGuard : [], [\n    // eigene Extender\n]);";
+            if (rex_path::data() !== rex_path::base('redaxo/data/')) {
+                $snippetPhp = "define('UPKEEP_GUARD_DIR', '" . \KLXM\Upkeep\GuardSync::dir() . "');\n" . $snippetPhp;
+                $snippetFlarum = "define('UPKEEP_GUARD_DIR', '" . \KLXM\Upkeep\GuardSync::dir() . "');\n" . $snippetFlarum;
+            }
+            $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_guard_php'), '<pre class="upk-mono"><code>' . rex_escape($snippetPhp) . '</code></pre>', rex_i18n::rawMsg('upkeep_set_tool_guard_php_help'), '', '', true);
+            $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_guard_flarum'), '<pre class="upk-mono"><code>' . rex_escape($snippetFlarum) . '</code></pre>', rex_i18n::rawMsg('upkeep_set_tool_guard_flarum_help'), '', '', true);
             break;
         case 'report_test':
             $tools[] = Ui::row(rex_i18n::rawMsg('upkeep_set_tool_report_test'), $btn(rex_i18n::rawMsg('upkeep_set_tool_send')), rex_i18n::rawMsg('upkeep_set_tool_report_test_help'));

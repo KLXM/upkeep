@@ -5,13 +5,14 @@
  *
  * Reihenfolge:
  * 1. Berichte (MailReporting) registrieren, damit Ereignisse des IPS ankommen
- * 2. IPS prüft die Anfrage (nur Frontend, fehlertolerant)
+ * 2. Guard-Warteschlange übernehmen (nur wenn eingeschaltet), IPS prüft die Anfrage (fehlertolerant)
  * 3. Formularschutz für YForm registrieren
  * 4. Backend: Sperre prüfen, Styles, Menü, Cronjobs
  * 5. Nach dem Laden aller AddOns: Wartung im Frontend und Weiterleitungen (YRewrite ist dann verfügbar)
  */
 
 use KLXM\Upkeep\FormProtection;
+use KLXM\Upkeep\GuardSync;
 use KLXM\Upkeep\IntrusionPrevention;
 use KLXM\Upkeep\MailReporting;
 use KLXM\Upkeep\MailSecurityFilter;
@@ -33,6 +34,10 @@ $safe = static function (callable $fn): void {
 };
 
 $safe(static fn () => MailReporting::init());
+// Guard für Software außerhalb von REDAXO (z. B. Forum): Ereignisse übernehmen, Abbild aktuell halten – nur wenn eingeschaltet
+if ($addon->getConfig('guard_active', 0)) {
+    $safe(static fn () => GuardSync::onRequest());
+}
 IntrusionPrevention::checkRequest();
 $safe(static fn () => FormProtection::register());
 
