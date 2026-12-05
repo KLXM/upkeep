@@ -249,9 +249,9 @@ if ('scanner' === $tab) {
         $findings = Csp::findings('scan');
         echo Ui::listTitle($t('upkeep_csp_scan_findings'), count($findings));
         echo $findingsTable($findings, 'frontend', 'scanner');
-        echo '<p style="margin-top:12px"><a class="btn btn-default" href="' . $url('scanner') . '"><i class="rex-icon fa fa-refresh" aria-hidden="true"></i> ' . rex_escape($t('upkeep_csp_refresh')) . '</a> '
+        echo '<div class="upk-csp-buttons"><a class="btn btn-default" href="' . $url('scanner') . '"><i class="rex-icon fa fa-refresh" aria-hidden="true"></i> ' . rex_escape($t('upkeep_csp_refresh')) . '</a> '
             . (Csp::scanRunning() ? Ui::postButton('scan_stop', $t('upkeep_csp_scan_stop'), 'upkeep_csp', [], 'btn-default', '', 'fa-stop', $url('scanner')) . ' ' : '')
-            . Ui::postButton('clear', $t('upkeep_csp_clear'), 'upkeep_csp', ['which' => 'scan'], 'btn-default', $t('upkeep_csp_clear_confirm'), 'fa-trash', $url('scanner')) . '</p>';
+            . Ui::postButton('clear', $t('upkeep_csp_clear'), 'upkeep_csp', ['which' => 'scan'], 'btn-default', $t('upkeep_csp_clear_confirm'), 'fa-trash', $url('scanner')) . '</div>';
     }
 }
 
@@ -261,7 +261,7 @@ if ('reports' === $tab) {
     echo '<p class="upk-group-note">' . rex_escape($t('off' === Csp::mode('frontend') ? 'upkeep_csp_reports_off' : 'upkeep_csp_reports_help')) . '</p>';
     echo Ui::listTitle($t('upkeep_csp_tab_reports'), count($findings));
     echo $findingsTable($findings, 'frontend', 'reports');
-    echo '<p style="margin-top:12px">' . Ui::postButton('clear', $t('upkeep_csp_clear'), 'upkeep_csp', ['which' => 'live'], 'btn-default', $t('upkeep_csp_clear_confirm'), 'fa-trash', $url('reports')) . '</p>';
+    echo '<div class="upk-csp-buttons">' . Ui::postButton('clear', $t('upkeep_csp_clear'), 'upkeep_csp', ['which' => 'live'], 'btn-default', $t('upkeep_csp_clear_confirm'), 'fa-trash', $url('reports')) . '</div>';
 }
 
 // ------------------------------------------------------------------------------------------------
