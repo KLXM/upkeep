@@ -1,5 +1,5 @@
 package: upkeep
-version: '3.5.0'
+version: '3.6.0'
 author: KLXM Crossmedia
 supportpage: https://github.com/klxm/upkeep
 load: late
@@ -37,6 +37,7 @@ page:
                 patterns: {title: 'translate:upkeep_nav_protection_patterns', icon: 'rex-icon fa fa-code', perm: 'upkeep[ips]'}
                 forms: {title: 'translate:upkeep_nav_protection_forms', icon: 'rex-icon fa fa-wpforms', perm: 'upkeep[forms]'}
                 mail: {title: 'translate:upkeep_nav_protection_mail', icon: 'rex-icon fa fa-envelope-o', perm: 'upkeep[mail_security]'}
+                csp: {title: 'translate:upkeep_nav_protection_csp', icon: 'rex-icon fa fa-shield', perm: admin}
         advisor:
             title: 'translate:upkeep_nav_advisor'
             icon: 'rex-icon fa fa-lightbulb-o'
