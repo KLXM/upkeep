@@ -222,11 +222,29 @@ final class ClientIp
             return null;
         }
         foreach (self::FORWARD_HEADERS as $header) {
-            if (!empty($_SERVER[$header])) {
-                return ['ip' => $remote, 'header' => str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($header, 5)))))];
+            if (empty($_SERVER[$header])) {
+                continue;
             }
+            // Webserver-Proxy davor (z. B. nginx vor Apache mit mod_remoteip): REMOTE_ADDR ist schon die Besucher-IP,
+            // die Kopfzeile nennt dieselbe Adresse – kein unbekannter Proxy.
+            if (self::forwardedEqualsRemote((string) $_SERVER[$header], $remote)) {
+                continue;
+            }
+            return ['ip' => $remote, 'header' => str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($header, 5)))))];
         }
         return null;
+    }
+
+    /** Nennt die Kopfzeile (letzter Eintrag, auch „Forwarded: for=…“) dieselbe Adresse wie REMOTE_ADDR? */
+    private static function forwardedEqualsRemote(string $value, string $remote): bool
+    {
+        $parts = array_values(array_filter(array_map('trim', explode(',', $value)), static fn ($p) => '' !== $p));
+        $last = (string) end($parts);
+        if (preg_match('/for="?\[?([^\]";]+)/i', $last, $m)) {
+            $last = $m[1];
+        }
+        $last = self::normalize(preg_replace('/^(\d+\.\d+\.\d+\.\d+):\d+$/', '$1', $last) ?? $last);
+        return '' !== $last && false !== @inet_pton($last) && inet_pton($last) === @inet_pton($remote);
     }
 
     /**
