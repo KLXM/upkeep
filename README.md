@@ -108,6 +108,48 @@ Das IPS prüft jede Anfrage im Frontend und im Backend auf bekannte Angriffsmust
 
 Referer und Formularinhalte kann eine fremde Website bestimmen (Link oder Formular auf ihrer Seite). Treffer dort werden bei Anfragen von fremden Seiten (`Sec-Fetch-Site: cross-site`) nur protokolliert. Die Standardmuster stehen unter Schutz > Muster und lassen sich anpassen oder abschalten; neue Muster aus Updates werden ergänzt, ohne Ihre Änderungen zu überschreiben.
 
+#### Externe Anwendungen (Guard)
+
+Liegt neben REDAXO weitere Software im selben Webroot (Forum, Statistik, alte Foren, statische Kurse), sieht das IPS deren Anfragen nicht: Sie booten REDAXO nicht. Der **Guard** überträgt den Schutz dorthin, ohne REDAXO zu booten und ohne Datenbankzugang:
+
+- **Gesperrte Adressen** (automatisch, von Hand, Bereiche) bekommen auch in der Fremdsoftware eine Sperrseite mit Status 403. Die Positivliste gilt wie in REDAXO. Ist eine Sperre selbst aufhebbar, verweist die Seite auf die Website, wo der Besucher sie per ALTCHA aufhebt – danach ist auch die Fremdsoftware wieder erreichbar.
+- **Echte Besucher-IP** hinter CDN/Proxy mit derselben Logik wie in REDAXO (`ClientIp`, Einstellungen zu Proxys und CDNs). Optional setzt der Guard `REMOTE_ADDR` auf diese Adresse, damit die Fremdsoftware sie selbst speichert.
+- **Fehlversuche melden:** `Guard::fail('typ', 'Details')` zählt z. B. Fehl-Logins oder abgewiesene Registrierungen je Adresse (IPv6 je /64-Netz). Ab der eingestellten Grenze (Standard: 10 in 900 Sekunden) wird sofort gesperrt (Standard: 3600 Sekunden, selbst aufhebbar). `Guard::report('typ', 'medium', 'Details')` wirkt wie `reportExternalThreat()`: kritisch 24 Stunden, hoch 1 Stunde, mittel ab drei Meldungen in 24 Stunden 30 Minuten, niedrig nur Protokoll.
+- **Protokoll und Sperrliste:** Ereignisse und Sperren des Guards landen in einer Warteschlange im Datenordner. upkeep übernimmt sie beim nächsten REDAXO-Aufruf (und per Cronjob „IPS-Bereinigung“ bzw. `upkeep:guard:sync`) ins Protokoll (Kategorie `external`, mit Berichten und fail2ban wie andere Treffer) und in die Sperrliste. Bis dahin sperrt der Guard selbst.
+- **Monitor-Modus, ausgeschaltetes IPS:** Der Guard protokolliert dann nur.
+
+Eingeschaltet wird der Guard unter Einstellungen > Schutz (IPS) > Externe Anwendungen. upkeep schreibt dann bei jeder Änderung an Sperren, Positivliste oder Einstellungen ein Abbild nach `redaxo/data/addons/upkeep/guard/state.php` (zusätzlich spätestens alle 5 Minuten bei einem REDAXO-Aufruf). Unter den Werkzeugen derselben Seite stehen die Code-Zeilen zum Einbinden mit den Pfaden der Installation. Ohne Einschalten legt upkeep keine Dateien an und ändert nichts. Wird der Guard ausgeschaltet, prüft eingebundene Software nichts mehr; fehlt upkeep, läuft sie unverändert.
+
+**PHP-Software allgemein** – ganz oben in deren `index.php` (oder per `auto_prepend_file`):
+
+```php
+$upkeepGuard = __DIR__ . '/../redaxo/src/addons/upkeep/standalone/guard.php';
+if (is_file($upkeepGuard)) {
+    require_once $upkeepGuard;
+    \KLXM\Upkeep\Guard::protect();            // gesperrt: Sperrseite (403) und Ende
+    \KLXM\Upkeep\Guard::useRealRemoteAddr();  // optional: REMOTE_ADDR = echte Besucher-IP (Original in UPKEEP_PROXY_ADDR)
+}
+
+// später, z. B. nach falschem Passwort:
+\KLXM\Upkeep\Guard::fail('forum_login_failed', 'Benutzer ' . $name);
+```
+
+**Flarum 2** – in `flarum/extend.php` (übersteht Flarum-Updates, eigene Extender bleiben):
+
+```php
+$upkeepGuard = __DIR__ . '/../redaxo/src/addons/upkeep/standalone/flarum/extend.php';
+
+return array_merge(is_file($upkeepGuard) ? require $upkeepGuard : [], [
+    // eigene Extender
+]);
+```
+
+Die Middleware sperrt in Forum, API und Admin, bevor Flarum Sitzung und Route lädt, setzt das Attribut `ipAddress` auf die echte Besucher-IP (Beiträge, Zugangs-Token und Flarums eigene Drosselung sehen dann nicht mehr die Adresse des CDN) und meldet abgewiesene POST-Anfragen an `/login`, `/api/token`, `/register`, `/forgot` und `/reset` (Status 401, 403, 422, 429) als Fehlversuch.
+
+Liegt der Datenordner nicht unter `redaxo/data` (z. B. moderne Struktur), vorher `define('UPKEEP_GUARD_DIR', '/pfad/zu/data/addons/upkeep/guard');` setzen. Weitere API: `Guard::clientIp()`, `Guard::isBlocked()`, `Guard::isAllowlisted()`, `Guard::blockPage()` (Status, Kopfzeilen und HTML für eigene Antwortobjekte).
+
+Grenzen: Der Guard prüft keine Angriffsmuster und kein allgemeines Anfragelimit in der Fremdsoftware – nur Sperren, Positivliste und gemeldete Ereignisse.
+
 #### Statistik
 
 ![Upkeep: Statistik des Schutzes mit Verlauf und Aufschlüsselung](https://raw.githubusercontent.com/KLXM/upkeep/assets/upkeep-protection-stats.png)
@@ -245,6 +287,7 @@ php redaxo/bin/console upkeep:security:scan           # Empfehlungen aktualisier
 php redaxo/bin/console upkeep:storage                 # Speicherübersicht berechnen (--json)
 php redaxo/bin/console upkeep:ips:cleanup             # alte IPS-Daten bereinigen
 php redaxo/bin/console upkeep:ips:unblock 1.2.3.4        # Notausgang: Sperre aufheben (--allow: dauerhaft auf die Positivliste)
+php redaxo/bin/console upkeep:guard:sync              # Guard: Ereignisse übernehmen, Abbild neu schreiben
 php redaxo/bin/console upkeep:mail-reporting:send-bundle --interval=3600
 ```
 
@@ -321,6 +364,7 @@ rex_extension::register('UPKEEP_IPS_SCANNER_AGENTS', static function (rex_extens
 - `KLXM\Upkeep\ClientIp::get()` – Client-IP unter Berücksichtigung der vertrauenswürdigen Proxys und bekannten CDNs
 - `KLXM\Upkeep\ClientIp::isTrustedProxy($ip)` – ist die Adresse ein vertrauenswürdiger Proxy bzw. ein bekanntes CDN?
 - `KLXM\Upkeep\IntrusionPrevention::reportExternalThreat(string $type, string $severity, string $details, ?string $ip = null)` – eigene Ereignisse an das IPS melden
+- `KLXM\Upkeep\Guard::protect()`, `fail()`, `report()`, `clientIp()` – Schutz für Software außerhalb von REDAXO (ohne REDAXO-Boot, siehe „Externe Anwendungen“)
 - `KLXM\Upkeep\FormProtection::getStats(int $days)` / `getRecent(int $limit)`
 - `KLXM\Upkeep\Storage::getReport()` / `refresh()`
 - `KLXM\Upkeep\SecurityAdvisor::getCachedResults()` / `getRecommendations()`

@@ -2,6 +2,7 @@
 
 use KLXM\Upkeep\CdnRanges;
 use KLXM\Upkeep\GeoIP;
+use KLXM\Upkeep\GuardSync;
 use KLXM\Upkeep\IntrusionPrevention;
 
 /**
@@ -30,6 +31,11 @@ class rex_upkeep_ips_cleanup_cronjob extends rex_cronjob
 
             if ((bool) rex_addon::get('upkeep')->getConfig('trust_known_cdns', 1)) {
                 $messages[] = CdnRanges::updateIfOutdated() ? 'CDN ranges ok' : 'CDN ranges update failed';
+            }
+
+            if (GuardSync::isActive()) {
+                $guard = GuardSync::sync();
+                $messages[] = 'Guard: ' . $guard['events'] . ' events, ' . $guard['blocks'] . ' blocks imported' . ($guard['exported'] ? '' : ', export failed');
             }
 
             $this->setMessage(implode(', ', $messages));

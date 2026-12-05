@@ -1087,18 +1087,70 @@ class IntrusionPrevention
     }
 
     /**
+     * Übernimmt ein Ereignis aus der Warteschlange des Guards (Software außerhalb von REDAXO, siehe Guard/GuardSync):
+     * protokolliert es wie eine externe Meldung und trägt eine vom Guard verhängte Sperre in die Sperrliste ein.
+     * Positivliste, Monitor-Only-Modus, Proxys/CDNs und bestehende Sperren werden wie sonst respektiert.
+     *
+     * @param array<string, mixed> $event
+     * @return bool true, wenn eine Sperre eingetragen wurde
+     */
+    public static function importGuardEvent(array $event): bool
+    {
+        try {
+            $ip = trim((string) ($event['ip'] ?? ''));
+            if ($ip === '' || $ip === '0.0.0.0' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+                return false;
+            }
+            $severity = in_array($event['severity'] ?? '', ['low', 'medium', 'high', 'critical'], true) ? (string) $event['severity'] : 'medium';
+            $type = substr(preg_replace('/[^a-z0-9_\-]/i', '_', (string) ($event['type'] ?? 'external')) ?? 'external', 0, 100);
+            $action = in_array($event['action'] ?? '', ['logged', 'temporary_block'], true) ? (string) $event['action'] : 'logged';
+            if (self::isMonitorOnlyMode()) {
+                $action = 'logged';
+            }
+            $threat = [
+                'type' => $type,
+                'category' => 'external',
+                'pattern' => substr((string) ($event['details'] ?? ''), 0, 500),
+                'severity' => $severity,
+            ];
+            $uri = (string) ($event['uri'] ?? '');
+            $userAgent = (string) ($event['ua'] ?? '');
+
+            $isNew = self::logThreat($threat, $ip, $uri, $userAgent, $action);
+            self::callExternalLogging($threat, $ip, $uri, $userAgent, $isNew, $action, (string) ($event['method'] ?? 'GET'));
+
+            $until = (int) ($event['block_until'] ?? 0);
+            if ($until <= time() + 60 || !self::isActive() || self::isMonitorOnlyMode() || self::isOnPositivliste($ip) || self::isBlocked($ip)) {
+                return false;
+            }
+            $source = (string) ($event['source'] ?? 'external');
+            if (!in_array($source, ['external', self::SOURCE_AFTER_UNLOCK], true)) {
+                $source = 'external';
+            }
+            if (self::wasRecentlyUnlocked($ip)) {
+                $source = self::SOURCE_AFTER_UNLOCK;
+            }
+            self::insertBlock($ip, 'temporary', date('Y-m-d H:i:s', min($until, time() + 30 * 86400)), substr((string) ($event['reason'] ?? ('External report (guard): ' . $type)), 0, 1000), 'high', $source);
+            return self::isBlocked($ip);
+        } catch (Throwable $e) {
+            self::exceptionLog($e);
+            return false;
+        }
+    }
+
+    /**
      * Extension Point für externes Logging (fail2ban, Grafana, Mail-Reporting, etc.)
      *
      * @param array<string, mixed> $threat
      */
-    private static function callExternalLogging(array $threat, string $ip, string $uri, string $userAgent, bool $isNew = true, ?string $action = null): void
+    private static function callExternalLogging(array $threat, string $ip, string $uri, string $userAgent, bool $isNew = true, ?string $action = null, ?string $method = null): void
     {
         $logData = [
             'timestamp' => date('Y-m-d H:i:s'),
             'ip' => $ip,
             'uri' => substr($uri, 0, 2000),
             'user_agent' => substr($userAgent, 0, 500),
-            'method' => rex_server('REQUEST_METHOD', 'string', 'GET'),
+            'method' => $method ?? rex_server('REQUEST_METHOD', 'string', 'GET'),
             'threat_type' => $threat['type'],
             'threat_category' => $threat['category'] ?? $threat['type'],
             'pattern' => $threat['pattern'],
@@ -1487,6 +1539,7 @@ class IntrusionPrevention
             }
         } catch (Throwable) {
         }
+        GuardSync::changed();
     }
 
     // ------------------------------------------------------------------
@@ -1885,6 +1938,8 @@ class IntrusionPrevention
             $sql->setValue('created_at', date('Y-m-d H:i:s'));
             $sql->insert();
             self::$blockedCache[$ip] = true;
+            // Guard (Software außerhalb von REDAXO) bekommt die neue Sperre mit dem nächsten Abbild
+            GuardSync::changed();
         } catch (Throwable $e) {
             self::exceptionLog($e);
         }
@@ -2323,6 +2378,7 @@ class IntrusionPrevention
             $sql = rex_sql::factory();
             $sql->setQuery('DELETE FROM ' . rex::getTable('upkeep_ips_blocked_ips') . ' WHERE ip_address = ?', [$ip]);
             $deletedRows = $sql->getRows();
+            GuardSync::forget($ip);
             self::invalidateCache();
 
             if ($deletedRows > 0 && self::getAddon()->getConfig('ips_debug_mode', false)) {

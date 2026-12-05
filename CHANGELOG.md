@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.0 (2026-12-05)
+
+### Schutz (IPS)
+- Neu: **Guard für externe Anwendungen.** Software außerhalb von REDAXO im selben Webroot (z. B. Forum, Statistik) kann den Schutz von upkeep nutzen, ohne REDAXO zu booten und ohne Datenbankzugang. Gesperrte Adressen bekommen dort die Sperrseite (403), die echte Besucher-IP hinter CDN/Proxy steht mit derselben Logik wie in REDAXO zur Verfügung, und gemeldete Fehlversuche (`Guard::fail()`) bzw. Ereignisse (`Guard::report()`) führen zur Sperre. Ereignisse und Sperren übernimmt upkeep ins Protokoll und in die Sperrliste. Einstellungen > Schutz (IPS) > Externe Anwendungen; standardmäßig aus.
+- Fertige Einbindung für Flarum 2 über `flarum/extend.php`: Sperre in Forum, API und Admin, echte Besucher-IP für Beiträge und Zugangs-Token, abgewiesene Anmeldungen, Registrierungen und Passwort-Anfragen zählen als Fehlversuch.
+- Konsole: `upkeep:guard:sync`. Der Cronjob „IPS-Bereinigung“ gleicht den Guard ebenfalls ab.
+- Ohne eingeschalteten Guard ändert sich nichts.
+
 ## 3.4.0 (2026-12-03)
 
 ### Formularschutz
