@@ -34,8 +34,6 @@ if ('post' === rex_request_method() && '' !== rex_post('upk_action', 'string', '
                 $addon->setConfig('frontend_active', $on ? 1 : 0);
             }
             echo rex_view::success(rex_escape(rex_i18n::rawMsg($on ? 'upkeep_dash_frontend_now_on' : 'upkeep_dash_frontend_now_off')));
-        } elseif ('dismiss_notes' === $action && $isAdmin) {
-            $addon->removeConfig('migration_notes');
         }
     }
 }
@@ -43,17 +41,6 @@ if ('post' === rex_request_method() && '' !== rex_post('upk_action', 'string', '
 Upkeep::applySchedule();
 $frontendOn = (bool) $addon->getConfig('frontend_active', false);
 $backendOn = (bool) $addon->getConfig('backend_active', false);
-
-// ---------- Hinweise nach dem Update (einmalig, nur Admins) ----------
-$notes = (array) $addon->getConfig('migration_notes', []);
-if ($isAdmin && $notes) {
-    $items = '';
-    foreach ($notes as $note) {
-        $items .= '<li>' . rex_escape(rex_i18n::rawMsg('upkeep_migration_' . $note)) . '</li>';
-    }
-    echo '<div class="alert alert-info"><strong>' . rex_escape(rex_i18n::rawMsg('upkeep_migration_title')) . '</strong><ul>' . $items . '</ul>'
-        . Ui::postButton('dismiss_notes', rex_i18n::rawMsg('upkeep_migration_dismiss'), 'upkeep_dashboard', [], 'btn-default btn-xs') . '</div>';
-}
 
 // ---------- Unbekannter Proxy vor der Website (nur Admins) ----------
 if ($isAdmin && null !== ($proxyHint = \KLXM\Upkeep\ClientIp::untrustedProxyHint())) {
