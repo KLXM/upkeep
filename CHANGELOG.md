@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1 (2026-12-05)
+
+### Behoben
+- Content Security Policy: Knöpfe unter den Ergebnissen (Aktualisieren, Scan beenden, Liste leeren) stehen in einer Reihe.
+
 ## 3.6.0 (2026-12-05)
 
 ### Content Security Policy

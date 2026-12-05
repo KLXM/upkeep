@@ -546,3 +546,5 @@ details.upk-group[open] > summary { border-bottom: 1px solid var(--upk-sep); }
 .upk-csp-actions { white-space: nowrap; text-align: right; }
 .upk-csp-actions .upk-inline-form { display: inline-block; margin-left: 4px; }
 .upk-csp-pages { margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.upk-csp-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+.upk-csp-buttons .upk-inline-form { display: inline-block; }
