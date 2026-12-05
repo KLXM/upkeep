@@ -148,7 +148,67 @@ return array_merge(is_file($upkeepGuard) ? require $upkeepGuard : [], [
 
 Die Middleware sperrt in Forum, API und Admin, bevor Flarum Sitzung und Route lädt, setzt das Attribut `ipAddress` auf die echte Besucher-IP (Beiträge, Zugangs-Token und Flarums eigene Drosselung sehen dann nicht mehr die Adresse des CDN) und meldet abgewiesene POST-Anfragen an `/login`, `/api/token`, `/register`, `/forgot` und `/reset` (Status 401, 403, 422, 429) als Fehlversuch.
 
-Liegt der Datenordner nicht unter `redaxo/data` (z. B. moderne Struktur), vorher `define('UPKEEP_GUARD_DIR', '/pfad/zu/data/addons/upkeep/guard');` setzen. Weitere API: `Guard::clientIp()`, `Guard::isBlocked()`, `Guard::isAllowlisted()`, `Guard::blockPage()` (Status, Kopfzeilen und HTML für eigene Antwortobjekte).
+Liegt der Datenordner nicht unter `redaxo/data` (z. B. moderne Struktur), vorher `define('UPKEEP_GUARD_DIR', '/pfad/zu/data/addons/upkeep/guard');` setzen.
+
+**Eigene Anwendung anbinden** – in drei Schritten:
+
+1. Guard in upkeep einschalten (Einstellungen > Schutz (IPS) > Externe Anwendungen). Dort stehen auch die Code-Zeilen mit den Pfaden dieser Installation.
+2. `standalone/guard.php` so früh wie möglich laden und `protect()` aufrufen (oder mit eigenem Antwortobjekt, siehe unten).
+3. Abgewiesene Aktionen melden: Fehlversuche mit `fail()`, alles mit Schweregrad mit `report()`.
+
+| Methode | Zweck |
+|---|---|
+| `Guard::protect()` | gesperrt (und nicht auf der Positivliste): Sperrseite mit 403 ausgeben und beenden; sonst nichts |
+| `Guard::isBlocked(?string $ip = null): bool` | nur prüfen, z. B. um selbst zu antworten |
+| `Guard::blockPage(): array` | Sperrseite als `['status' => 403, 'headers' => […], 'body' => '…']` für PSR-7, Symfony usw. |
+| `Guard::clientIp(): string` | echte Besucher-IP hinter CDN/Proxy (`0.0.0.0`, wenn unbekannt) |
+| `Guard::useRealRemoteAddr()` | `$_SERVER['REMOTE_ADDR']` auf die echte IP setzen (Original in `UPKEEP_PROXY_ADDR`) |
+| `Guard::isAllowlisted(?string $ip = null): bool` | Adresse steht auf der Positivliste (wird nie gesperrt) |
+| `Guard::fail(string $type, string $details = '', ?int $limit = null, ?int $window = null, ?int $blockSeconds = null): bool` | Fehlversuch zählen; ab `$limit` Versuchen in `$window` Sekunden Sperre für `$blockSeconds` (Standard aus den Einstellungen). `true` = jetzt gesperrt |
+| `Guard::report(string $type, string $severity = 'medium', string $details = ''): bool` | Ereignis mit Schweregrad `low`/`medium`/`high`/`critical` (Wirkung siehe oben). `true` = jetzt gesperrt |
+| `Guard::isEnabled(): bool`, `Guard::status(): array` | eingeschaltet? Ordner, Alter des Abbilds, offene Sperren, Größe der Warteschlange – zum Testen |
+
+Hinweise:
+- Ereignistypen kurz und eindeutig mit Präfix der Anwendung wählen (`shop_login_failed`, `shop_register_spam`); sie erscheinen so im Protokoll und in der Statistik.
+- Nur echte Fehlversuche melden (falsches Passwort, abgewiesene Registrierung, ungültiges Token) – keine 404 oder normale Validierungsfehler.
+- Gibt `fail()`/`report()` `true` zurück, ist die aktuelle Anfrage noch nicht beendet: entweder normal antworten (die nächste Anfrage wird gesperrt) oder sofort `Guard::protect()` aufrufen.
+- Alle Methoden sind fehlertolerant: Ist der Guard aus oder fehlt das Abbild, tun sie nichts und geben `false` zurück. Die Anwendung läuft also auch ohne upkeep.
+
+**PSR-15-Middleware** (z. B. Slim, Mezzio; in Laravel/Symfony entsprechend als Middleware bzw. Event-Listener):
+
+```php
+use KLXM\Upkeep\Guard;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+require_once '/pfad/zum/webroot/redaxo/src/addons/upkeep/standalone/guard.php';
+
+final class UpkeepGuardMiddleware implements MiddlewareInterface
+{
+    public function __construct(private \Psr\Http\Message\ResponseFactoryInterface $responses) {}
+
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        if (Guard::isEnabled() && Guard::isBlocked()) {
+            $page = Guard::blockPage();
+            $response = $this->responses->createResponse($page['status']);
+            foreach ($page['headers'] as $name => $value) {
+                $response = $response->withHeader($name, $value);
+            }
+            $response->getBody()->write($page['body']);
+            return $response;
+        }
+        return $handler->handle($request->withAttribute('client_ip', Guard::clientIp()));
+    }
+}
+
+// im Login-Controller nach falschem Passwort:
+Guard::fail('myapp_login_failed', 'Benutzer ' . $username);
+```
+
+Die Flarum-Einbindung (`standalone/flarum/GuardMiddleware.php`) ist ein vollständiges Beispiel dafür.
 
 Grenzen: Der Guard prüft keine Angriffsmuster und kein allgemeines Anfragelimit in der Fremdsoftware – nur Sperren, Positivliste und gemeldete Ereignisse.
 
