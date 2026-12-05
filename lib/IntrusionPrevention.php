@@ -129,6 +129,15 @@ class IntrusionPrevention
      */
     private static array $genericClients = ['go-http-client', 'python-requests', 'python-urllib', 'libwww-perl', 'aiohttp'];
 
+    /** Kategorien der Standardmuster, die nach Pfaden anderer CMS suchen (auf REDAXO wirkungslos) */
+    private const FOREIGN_CMS_CATEGORIES = ['wordpress', 'typo3', 'drupal', 'joomla'];
+
+    /** Standardmuster, die nur gelten, wenn kein bestimmteres Muster trifft */
+    private const FALLBACK_PATTERNS = ['/\.(php|asp|jsp|pl|py|rb|cgi)$/i'];
+
+    /** Kategorien, bei denen die freundliche Seite (ProbePage) infrage kommt */
+    private const FOREIGN_CMS_PAGE_CATEGORIES = ['wordpress', 'typo3', 'drupal', 'joomla', 'admin_panels'];
+
     /** Höchstens so viele Bytes eines POST-Rumpfs werden geprüft */
     private const BODY_SCAN_BYTES = 65536;
 
@@ -331,6 +340,16 @@ class IntrusionPrevention
     }
 
     /**
+     * Von einer Seite derselben Website eingebundene Datei (Bild, Stylesheet, Skript …), kein Seitenaufruf.
+     */
+    private static function isSameOriginSubresource(): bool
+    {
+        $site = strtolower(trim(rex_server('HTTP_SEC_FETCH_SITE', 'string', '')));
+        $dest = strtolower(trim(rex_server('HTTP_SEC_FETCH_DEST', 'string', '')));
+        return 'same-origin' === $site && '' !== $dest && !in_array($dest, ['document', 'iframe', 'frame'], true);
+    }
+
+    /**
      * Hat eine fremde Website die Anfrage ausgelöst (Link, Formular, eingebettete Datei)?
      * Echte Browser senden Sec-Fetch-Site; Scanner und Skripte in der Regel nicht.
      */
@@ -362,13 +381,14 @@ class IntrusionPrevention
 
         $threat = null;
 
-        // WordPress XML-RPC: immer permanente Sperre
+        // WordPress XML-RPC (Passwort-Raten, Pingback): sofort zeitweise sperren. Auf einer REDAXO-Website gibt es
+        // die Datei nicht – die Anfrage richtet keinen Schaden an, deshalb „hoch“ statt (bis 3.6.2) „kritisch“.
         if (preg_match('~/xmlrpc\.php$~i', rawurldecode($path))) {
             $threat = [
                 'type' => 'default_pattern',
-                'category' => 'immediate_block',
+                'category' => 'wordpress',
                 'pattern' => 'xmlrpc.php',
-                'severity' => 'critical',
+                'severity' => 'high',
             ];
         }
 
@@ -377,19 +397,27 @@ class IntrusionPrevention
         $threat ??= self::checkMethod($userAgent);
         $threat ??= self::checkHeaders();
 
-        // 1. Standard-Patterns
+        // 1. Standard-Patterns. Auffangmuster (z. B. jede Adresse auf .php) gelten nur, wenn kein bestimmteres Muster
+        // trifft – /wp-login.php wird nach der WordPress-Regel bewertet, nicht als unbekanntes Skript.
         if ($threat === null) {
+            $fallback = null;
             foreach (self::getDefaultPatterns() as $pattern) {
                 if (self::patternMatches($pattern['pattern'], (bool) $pattern['is_regex'], $decodedUri)) {
-                    $threat = [
+                    $hit = [
                         'type' => $pattern['is_regex'] ? 'default_pattern_regex' : 'default_pattern',
                         'category' => $pattern['category'],
                         'pattern' => $pattern['pattern'],
                         'severity' => $pattern['severity'],
                     ];
+                    if (in_array($pattern['pattern'], self::FALLBACK_PATTERNS, true)) {
+                        $fallback ??= $hit;
+                        continue;
+                    }
+                    $threat = $hit;
                     break;
                 }
             }
+            $threat ??= $fallback;
         }
 
         // 2. User-Agent (bekannte Scanner und Pentest-Tools, nur ganze Wörter)
@@ -435,6 +463,15 @@ class IntrusionPrevention
 
         if ($threat === null) {
             return null;
+        }
+
+        // Datei eines fremden CMS, die eine Seite dieser Website selbst einbindet (z. B. ein altes Bild unter
+        // /wp-content/uploads/ in übernommenen Inhalten): das ist der Browser eines Besuchers, keine Suche.
+        // Nur protokollieren, nicht für Wiederholungen zählen.
+        if ('medium' === $threat['severity'] && in_array($threat['category'] ?? '', self::FOREIGN_CMS_CATEGORIES, true)
+            && self::isSameOriginSubresource()) {
+            $threat['severity'] = 'low';
+            $threat['downgraded'] = true;
         }
 
         // Allgemeine HTTP-Bibliothek plus mittlerer Treffer: typisch für automatisierte Angriffe
@@ -1001,6 +1038,11 @@ class IntrusionPrevention
                     self::blockIpTemporarily($ip, 1800, '', $source);
                     self::blockRequest('Repeated violations', $ip, $uri);
                 }
+                // Optional: freundliche Antwort auf die Suche nach dem Anmeldebereich eines fremden CMS
+                if (in_array($threat['category'] ?? '', self::FOREIGN_CMS_PAGE_CATEGORIES, true) && ProbePage::isEnabled()
+                    && null !== ($cms = ProbePage::match($uri))) {
+                    ProbePage::send($cms);
+                }
                 break;
             default:
                 break;
@@ -1556,7 +1598,6 @@ class IntrusionPrevention
         }
 
         return match ($category) {
-            'immediate_block' => 'critical',
             'shells', 'sql_injection' => 'critical',
             'path_traversal', 'config_files' => 'high',
             'wordpress', 'typo3', 'drupal', 'joomla', 'admin_panels' => 'medium',

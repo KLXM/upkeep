@@ -89,6 +89,9 @@ final class SettingsSections
                         ['key' => 'ips_404_flood', 'type' => 'switch', 'default' => 1],
                         ['key' => 'ips_404_flood_limit', 'type' => 'number', 'default' => 30, 'min' => 10, 'max' => 300],
                     ]],
+                    ['title' => 'upkeep_set_group_ips_probe', 'note' => 'upkeep_set_group_ips_probe_note', 'fields' => [
+                        ['key' => 'ips_probe_page', 'type' => 'switch', 'default' => 0],
+                    ]],
                     ['title' => 'upkeep_set_group_ips_rate', 'note' => 'upkeep_set_group_ips_rate_note', 'fields' => [
                         ['key' => 'ips_rate_limiting_enabled', 'type' => 'switch', 'default' => 0],
                         ['key' => 'ips_burst_limit', 'type' => 'number', 'default' => 600, 'min' => 10, 'max' => 100000],
@@ -109,7 +112,7 @@ final class SettingsSections
                         ['key' => 'ips_debug_mode', 'type' => 'switch', 'default' => 0],
                     ]],
                 ],
-                'actions' => ['ips_cleanup', 'geoip_update', 'guard_sync'],
+                'actions' => ['ips_cleanup', 'probe_preview', 'geoip_update', 'guard_sync'],
             ],
             'forms' => [
                 'icon' => 'fa-wpforms', 'color' => 'green', 'state' => 'form_protection_active',

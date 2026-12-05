@@ -2,7 +2,13 @@
 
 ## Nächste Version (unveröffentlicht)
 
+### Neu
+- Schutz (IPS): **Freundliche Antwort auf die Suche nach anderen CMS** (optional, Einstellungen > Schutz (IPS) > *Suche nach anderen CMS*). Wer `/wp-admin`, `/wp-login.php`, `/typo3/`, `/administrator/` oder `/user/login` aufruft, bekommt statt der Fehlerseite eine kleine, animierte Seite: „Sie suchen WordPress? Da müssen wir Sie enttäuschen.“ – ohne zu verraten, welches System die Website verwendet. Status 404, keine Skripte, Deutsch/Englisch nach Browser. Wiederholte Versuche sperren wie gewohnt. Vorschau unter Werkzeuge. Standardmäßig aus.
+
 ### Geändert
+- Schutz (IPS): **Schweregrade nach der Wirkung auf REDAXO.** Die Suche nach Pfaden anderer CMS (WordPress, TYPO3, Joomla, Drupal – z. B. `/wp-admin/`, `/wp-login.php`, `/wp-config.php`, `/typo3/`, `/configuration.php`) richtet auf REDAXO nichts an und ist jetzt „mittel“ statt „hoch“: protokollieren, Sperre ab drei Treffern in 24 Stunden. Aufrufe von `config.php`, `settings.php`, `config.inc.php` und `local.xml` sind „hoch“ (1 Stunde) statt „kritisch“ (24 Stunden, bei Wiederholung dauerhaft), `xmlrpc.php` ebenfalls „hoch“ statt „kritisch“. Kritisch bleiben `.env`, `.git`, YAML-Konfigurationen, Shells, SQL-Injection und Codeausführung. Angepasst werden nur Muster, die Sie nicht geändert haben.
+- Schutz (IPS): Das allgemeine Muster „Script-Datei-Endungen“ (`.php` usw.) gilt nur noch, wenn kein bestimmteres Muster trifft – `/wp-login.php` wird nach der WordPress-Regel bewertet.
+- Schutz (IPS): Bindet eine Seite der Website selbst eine Datei unter einem Pfad eines anderen CMS ein (z. B. altes Bild unter `/wp-content/uploads/`), wird das nur protokolliert (niedrig) und nicht als Verstoß gezählt.
 - Der Hinweis „upkeep wurde auf Version 3 aktualisiert“ (Wartungspasswort verschlüsselt, Umgehungs-Link mit geheimem Wert, Rechte übertragen) erscheint nicht mehr in der Übersicht; vorhandene Hinweise werden beim Update entfernt. Die Hinweise zum Update von 2.x stehen weiter in der README.
 
 ## 3.6.2 (2026-12-05)

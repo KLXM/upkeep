@@ -262,7 +262,7 @@ if ($existingPatterns === 0) {
                 '/wp-json/' => 'WordPress REST API',
                 '/wp-trackback.php' => 'WordPress Trackback'
             ],
-            'severity' => 'high'
+            'severity' => 'medium'
         ],
         
         // TYPO3-spezifische Pfade
@@ -602,6 +602,70 @@ try {
     rex_logger::logException($e);
 }
 unset($ctx302, $narrow302, $nowNarrow302, $old302, $oldRegex302, $oldSeverity302, $new302, $newSeverity302, $newDescription302);
+
+// Nach 3.6.2: Schweregrade nach der Wirkung auf REDAXO. Pfade anderer CMS (WordPress, TYPO3, Joomla, Drupal) gibt es
+// hier nicht – wer danach sucht, bekommt eine 404-Seite, es passiert nichts. Diese Muster werden „mittel“:
+// protokollieren, Sperre erst bei Wiederholung (3 Treffer in 24 Stunden). Aufrufe von PHP-Konfigurationsdateien
+// (config.php, settings.php …) führen PHP aus und geben nichts preis: „hoch“ (eine Stunde) statt „kritisch“ (24 Stunden,
+// bei Wiederholung dauerhaft). Kritisch bleiben Dateien, die auf einem REDAXO-Server wirklich liegen und Zugangsdaten
+// verraten können (.env, .git, YAML-Konfigurationen), sowie Angriffe (Shells, SQL-Injection, Codeausführung).
+// Geändert werden nur Muster, die noch genau dem Standard entsprechen (Muster, RegEx, Schweregrad, aktiv).
+$severityCms = [
+    // [Muster, RegEx, alter Schweregrad, neuer Schweregrad]
+    ['/wp-admin/', 0, 'high', 'medium'],
+    ['/wp-login.php', 0, 'high', 'medium'],
+    ['/wp-content/', 0, 'high', 'medium'],
+    ['/wp-includes/', 0, 'high', 'medium'],
+    ['/wp-config.php', 0, 'high', 'medium'],
+    ['/wp-cron.php', 0, 'high', 'medium'],
+    ['/wp-json/', 0, 'high', 'medium'],
+    ['/wp-trackback.php', 0, 'high', 'medium'],
+    ['/typo3/', 0, 'high', 'medium'],
+    ['/typo3conf/', 0, 'high', 'medium'],
+    ['/typo3/backend.php', 0, 'high', 'medium'],
+    ['/typo3/index.php', 0, 'high', 'medium'],
+    ['/typo3/install/', 0, 'high', 'medium'],
+    ['/typo3temp/', 0, 'high', 'medium'],
+    ['/t3lib/', 0, 'high', 'medium'],
+    ['/typo3_src/', 0, 'high', 'medium'],
+    ['/update.php', 0, 'high', 'medium'],
+    ['/install.php', 0, 'high', 'medium'],
+    ['/configuration.php', 0, 'high', 'medium'],
+    ['/htaccess.txt', 0, 'high', 'medium'],
+    ['/web.config.txt', 0, 'high', 'medium'],
+    ['#^[^?]*/config\.php(?:[/?]|$)#i', 1, 'critical', 'high'],
+    ['#^[^?]*/settings\.php(?:[/?]|$)#i', 1, 'critical', 'high'],
+    ['/config.inc.php', 0, 'critical', 'high'],
+    ['/local.xml', 0, 'critical', 'high'],
+];
+try {
+    $nowCms = date('Y-m-d H:i:s');
+    foreach ($severityCms as [$patternCms, $regexCms, $oldCms, $newCms]) {
+        rex_sql::factory()->setQuery(
+            'UPDATE ' . rex::getTable('upkeep_ips_default_patterns') . ' SET severity = ?, updated_at = ?'
+            . ' WHERE pattern = ? AND is_regex = ? AND severity = ? AND status = 1 AND is_default = 1',
+            [$newCms, $nowCms, $patternCms, $regexCms, $oldCms],
+        );
+    }
+} catch (Throwable $e) {
+    rex_logger::logException($e);
+}
+// xmlrpc.php stand als „sofort sperren“ (kritisch) in der Liste – jetzt WordPress, hoch (eine Stunde)
+try {
+    rex_sql::factory()->setQuery(
+        'UPDATE ' . rex::getTable('upkeep_ips_default_patterns') . " SET category = 'wordpress', severity = 'high', updated_at = ?"
+        . " WHERE pattern = '/xmlrpc.php' AND is_regex = 0 AND category = 'immediate_block' AND severity = 'critical' AND is_default = 1",
+        [$nowCms ?? date('Y-m-d H:i:s')],
+    );
+} catch (Throwable $e) {
+    rex_logger::logException($e);
+}
+unset($severityCms, $nowCms, $patternCms, $regexCms, $oldCms, $newCms);
+
+// Freundliche Seite für die Suche nach fremden CMS: standardmäßig aus
+if ($addon->getConfig('ips_probe_page') === null) {
+    $addon->setConfig('ips_probe_page', 0);
+}
 
 // 3.0.2: Verzeichnis-Suche (viele 404 in kurzer Zeit) – standardmäßig an
 if ($addon->getConfig('ips_404_flood') === null) {
