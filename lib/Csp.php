@@ -21,7 +21,12 @@ use rex_response;
  * Richtlinie = Grundrichtlinie (nur der eigene Server, keine Inline-Skripte)
  *            + Quellen anderer AddOns (Csp::allow(), z. B. ein Video-AddOn für YouTube)
  *            + Quellen aus den Einstellungen (Config `csp_sources`, eine Zeile „direktive quelle …“),
- *            danach Extension Point UPKEEP_CSP_POLICY (Array direktive => Quellen).
+ *            danach Extension Point UPKEEP_CSP_POLICY (Array direktive => Quellen),
+ *            zuletzt die Nonce der Anfrage (rex_response::getNonce(), Config `csp_nonce`, Standard an).
+ *
+ * Nonce: Kern und AddOns versehen eigene <script>/<style> mit nonce="<?= rex_response::getNonce() ?>". Die Richtlinie
+ * nennt diese Nonce in script-src und style-src – aber nur, wenn dort kein 'unsafe-inline' steht: Browser ignorieren
+ * 'unsafe-inline', sobald eine Nonce in derselben Direktive steht, das würde sonst erlaubte Inline-Stile sperren.
  *
  * Scanner: ein Admin startet einen Scan; sein Browser bekommt ein Cookie mit Token (2 Stunden gültig). Solange es
  * gilt, schickt jede Frontend-Seite zusätzlich eine Report-Only-Richtlinie, deren Meldungen dem Scan zugeordnet werden.
@@ -164,6 +169,12 @@ final class Csp
         return (bool) rex_addon::get('upkeep')->getConfig('csp_inline_styles', 1);
     }
 
+    /** Nonce der Anfrage in script-src/style-src (Config `csp_nonce`, Standard an) */
+    public static function nonce(): bool
+    {
+        return (bool) rex_addon::get('upkeep')->getConfig('csp_nonce', 1);
+    }
+
     public static function extraHeaders(): bool
     {
         return (bool) rex_addon::get('upkeep')->getConfig('csp_extra_headers', 0);
@@ -267,6 +278,16 @@ final class Csp
             }
         }
         $policy = rex_extension::registerPoint(new rex_extension_point('UPKEEP_CSP_POLICY', $policy, ['scope' => $scope]));
+        if (self::nonce()) {
+            $nonce = "'nonce-" . rex_response::getNonce() . "'";
+            foreach (['script-src', 'style-src'] as $directive) {
+                $sources = (array) ($policy[$directive] ?? []);
+                // nur wo Inline-Code sonst verboten ist ('unsafe-inline' würde neben einer Nonce wirkungslos)
+                if (isset($policy[$directive]) && !in_array("'unsafe-inline'", $sources, true) && !in_array("'none'", $sources, true)) {
+                    $policy[$directive][] = $nonce;
+                }
+            }
+        }
         $out = [];
         foreach ($policy as $directive => $sources) {
             $sources = array_values(array_unique(array_filter((array) $sources, static fn ($s) => is_string($s) && self::validSource($s))));

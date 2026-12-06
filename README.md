@@ -316,6 +316,7 @@ Abgewiesene Einsendungen sehen Sie unter Upkeep > Schutz > Formulare.
 Schutz > Content Security Policy (nur Admins) legt fest, von wo Seiten Skripte, Stile, Bilder, Videos und Frames laden dürfen – getrennt für **Website** und **Backend**, jeweils im Modus *Aus*, *Nur melden* (Report-Only: nichts wird blockiert, Browser melden Verstöße) oder *Durchsetzen*.
 
 - **Website:** Grundrichtlinie „nur der eigene Server, keine Inline-Skripte“; Inline-Stile per Schalter (Standard an, nötig für Editor-Inhalte). Zusätzliche Quellen je Zeile, z. B. `frame-src https://www.youtube-nocookie.com`. Optional weitere Sicherheits-Header (nosniff, Referrer-Policy, Permissions-Policy). Standard: aus.
+  **Nonce:** `script-src` (und `style-src`, wenn Inline-Stile nicht erlaubt sind) nennt die Nonce der Anfrage (`rex_response::getNonce()`). Inline-Code mit `nonce="…"` läuft damit auch beim Durchsetzen; Schalter *Nonce für Skripte und Stile* (Standard an, bei Ganzseiten-Cache ausschalten).
 - **Backend:** unverändert die Richtlinie aus 2.x (Schalter in den Empfehlungen = *Durchsetzen*). Sie erlaubt Inline-Skripte, sperrt aber Skripte und Verbindungen zu fremden Servern – AddOns, die z. B. Karten oder CDN-Skripte laden, brauchen eine zusätzliche Quelle. Zum Prüfen *Nur melden* wählen und normal arbeiten.
 - **Scanner:** lädt die Seiten der Sitemap (je Bereich eine Auswahl) im Browser des Admins mit der aktuellen Richtlinie als Report-Only. Gilt 2 Stunden nur für diesen Browser (Cookie), Besucher merken nichts. Ergebnis: Verstöße je Direktive und Quelle mit Vorschlag und Knopf *Erlauben*; Inline-Skripte und `eval` werden nie freigegeben, sondern als „im Code beheben“ gemeldet.
   Was der Scanner nicht selbst kann, zeigt er unter **Braucht Ihre Hilfe**: Inhalte nach Klick (Videos, Einwilligung, Einbettungen, Formulare), Anmeldung, Seiten ohne Richtlinie (andere Software, Zwischenspeicher, PHP-Ausgabe vor den Kopfzeilen), andere Domains, Seiten, die nicht im Frame laden. *Öffnen und bedienen* öffnet die Seite mit der Testrichtlinie; Meldungen landen im Scan.
@@ -449,6 +450,12 @@ if (class_exists(KLXM\Upkeep\Csp::class)) {
 }
 // in einer Antwort mit eigener CSP-Kopfzeile:
 KLXM\Upkeep\Csp::skip();
+```
+
+Inline-Skripte und -Stile, die erlaubt sein sollen, tragen wie im REDAXO-Kern die Nonce der Anfrage:
+
+```php
+echo '<script nonce="' . rex_response::getNonce() . '">…</script>';
 ```
 
 ### Klassen (Auswahl)

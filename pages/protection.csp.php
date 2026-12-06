@@ -30,6 +30,7 @@ if ('post' === rex_request_method()) {
                 Csp::setMode('frontend', rex_post('csp_mode', 'string', 'off'));
                 $addon->setConfig('csp_inline_styles', rex_post('csp_inline_styles', 'bool', false));
                 $addon->setConfig('csp_extra_headers', rex_post('csp_extra_headers', 'bool', false));
+                $addon->setConfig('csp_nonce', rex_post('csp_nonce', 'bool', false));
                 Csp::setSourcesText('frontend', rex_post('csp_sources', 'string', ''));
                 echo rex_view::success($t('upkeep_csp_saved'));
                 break;
@@ -135,7 +136,9 @@ $findingsTable = static function (array $findings, string $scope, string $return
 /** Richtlinie, Quellen anderer AddOns */
 $policyView = static function (string $scope) use ($t): string {
     $by = Csp::allowedByAddons($scope);
-    $html = '<pre class="upk-csp-policy">' . rex_escape(str_replace('; ', ";\n", Csp::policy('', false, false, $scope))) . '</pre>';
+    // die Nonce wechselt mit jeder Anfrage: als Platzhalter zeigen
+    $policy = str_replace("'nonce-" . rex_response::getNonce() . "'", "'nonce-…'", Csp::policy('', false, false, $scope));
+    $html = '<pre class="upk-csp-policy">' . rex_escape(str_replace('; ', ";\n", $policy)) . '</pre>';
     if ($by) {
         $html .= '<p class="upk-muted" style="margin:8px 0 0">' . rex_escape($t('upkeep_csp_by_addons')) . ' ';
         $items = [];
@@ -161,6 +164,7 @@ if ('frontend' === $tab) {
         . Ui::group($t('upkeep_csp_group_policy'), [
             Ui::row($t('upkeep_csp_mode'), $modeSelect(Csp::mode('frontend')), $t('upkeep_csp_mode_help'), 'upk-csp-mode'),
             Ui::row($t('upkeep_csp_inline_styles'), Ui::switch('csp_inline_styles', Csp::inlineStyles()), $t('upkeep_csp_inline_styles_help')),
+            Ui::row($t('upkeep_csp_nonce'), Ui::switch('csp_nonce', Csp::nonce()), $t('upkeep_csp_nonce_help')),
             Ui::row($t('upkeep_csp_extra_headers'), Ui::switch('csp_extra_headers', Csp::extraHeaders()), $t('upkeep_csp_extra_headers_help')),
             Ui::row($t('upkeep_csp_sources'), '<textarea class="form-control upk-csp-sources" rows="6" name="csp_sources" id="upk-csp-sources" spellcheck="false" placeholder="frame-src https://www.youtube-nocookie.com">' . rex_escape(Csp::sourcesText('frontend')) . '</textarea>', $t('upkeep_csp_sources_help'), 'upk-csp-sources', '', true),
         ])
