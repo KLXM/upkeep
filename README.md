@@ -322,6 +322,10 @@ Schutz > Content Security Policy (nur Admins) legt fest, von wo Seiten Skripte, 
   Was der Scanner nicht selbst kann, zeigt er unter **Braucht Ihre Hilfe**: Inhalte nach Klick (Videos, Einwilligung, Einbettungen, Formulare), Anmeldung, Seiten ohne Richtlinie (andere Software, Zwischenspeicher, PHP-Ausgabe vor den Kopfzeilen), andere Domains, Seiten, die nicht im Frame laden. *Öffnen und bedienen* öffnet die Seite mit der Testrichtlinie; Meldungen landen im Scan.
 - **Meldungen:** Verstöße aus dem Betrieb (`report-uri`, öffentlicher Endpunkt `rex-api-call=upkeep_csp_report`, nur POST/JSON bis 16 KB, entdoppelt, höchstens 2 MB). Browser-Erweiterungen werden ausgefiltert.
 
+**Quellen von AddOns:** AddOns melden ihre Quellen mit `KLXM\Upkeep\Csp::allow()` an (siehe [Für Entwickler](#für-entwickler)); upkeep zeigt sie unter der Richtlinie bei *Von AddOns ergänzt*. **Consent Kit** (ab 1.17.0) meldet so die Hosts aller aktiven Dienste der Domain – aus dem Code der Dienste, den Vorlagen und den Einbettungs-Domains. Neue Dienste brauchen dadurch auch bei *Durchsetzen* keine Handarbeit; die Einwilligung steuert weiter Consent Kit.
+
+**`'strict-dynamic'`** (Zeile `script-src 'strict-dynamic'` bei den zusätzlichen Quellen) erlaubt Skripten mit Nonce, weitere Skripte nachzuladen – nützlich für Tag Manager, deren nachgeladene Hosts vorher niemand kennt. Browser ignorieren dann aber Hosts und `'self'` in `script-src`: **Jedes** `<script>` der Seite braucht die Nonce, auch eingebundene Dateien im Template. upkeep weist unter der Richtlinie darauf hin (Warnung, wenn die Nonce ausgeschaltet ist).
+
 Empfohlener Ablauf: *Nur melden* → Scanner → Seiten unter „Braucht Ihre Hilfe“ bedienen → Quellen erlauben bzw. Inline-Code auslagern → einige Tage Meldungen beobachten → *Durchsetzen*.
 
 ### E-Mail-Schutz

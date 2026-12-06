@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.8.0-beta1 (2026-12-06)
+
+### Neu
+- Content Security Policy: **Hinweis zu `'strict-dynamic'`** unter der Richtlinie. Steht `'strict-dynamic'` in `script-src`, ignorieren Browser dort Hosts und `'self'` – jedes `<script>` braucht dann die Nonce. Ist die Nonce ausgeschaltet, warnt upkeep, weil beim Durchsetzen sonst jedes Skript blockiert würde.
+- Doku: Quellen von AddOns (`Csp::allow()`), Zusammenspiel mit **Consent Kit** ab 1.17.0 (meldet die Hosts seiner aktiven Dienste selbst an) und Einsatz von `'strict-dynamic'` für Tag Manager.
+
+### Rückwärtskompatibel
+Ja. Keine Änderung an Richtlinie, Einstellungen oder Datenbank.
+
 ## 3.7.0 (2026-12-06)
 
 ### Neu

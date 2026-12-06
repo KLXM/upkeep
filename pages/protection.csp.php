@@ -147,6 +147,10 @@ $policyView = static function (string $scope) use ($t): string {
         }
         $html .= implode(', ', $items) . '</p>';
     }
+    // 'strict-dynamic': Browser ignorieren dann Hosts und 'self' in script-src – jedes <script> braucht die Nonce
+    if (in_array("'strict-dynamic'", Csp::directives($scope)['script-src'] ?? [], true)) {
+        $html .= '<p class="upk-muted" style="margin:8px 0 0"><strong>' . rex_escape($t(Csp::nonce() ? 'upkeep_csp_strict_dynamic' : 'upkeep_csp_strict_dynamic_no_nonce')) . '</strong></p>';
+    }
     return $html;
 };
 
