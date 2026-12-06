@@ -2184,6 +2184,8 @@ upkeep_csp_mode_help = “Report only” changes nothing for visitors – browse
 upkeep_csp_group_policy = Website policy
 upkeep_csp_inline_styles = Allow inline styles
 upkeep_csp_inline_styles_help = Needed when editor content or web components set style attributes. Inline scripts stay forbidden.
+upkeep_csp_nonce = Nonce for scripts and styles
+upkeep_csp_nonce_help = Allows <script> and <style> with nonce="rex_response::getNonce()" (REDAXO core and add-ons); other inline scripts stay blocked. Not applied where inline styles are allowed anyway. Turn off when using a full-page cache (the nonce must be new for every request).
 upkeep_csp_extra_headers = Additional security headers
 upkeep_csp_extra_headers_help = X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin, Permissions-Policy (camera, microphone, location, payment, USB off).
 upkeep_csp_sources = Additional sources

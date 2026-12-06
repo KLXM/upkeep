@@ -3,6 +3,7 @@
 ## Nächste Version (unveröffentlicht)
 
 ### Neu
+- Content Security Policy: **Nonce der Anfrage** (`rex_response::getNonce()`, wie im REDAXO-Kern) in `script-src` und – wenn Inline-Stile nicht erlaubt sind – in `style-src`. Inline-Skripte und -Stile mit `nonce="…"` (Kern, AddOns, Templates) laufen damit auch beim *Durchsetzen*; Inline-Code ohne Nonce bleibt gesperrt. Wo `'unsafe-inline'` steht (Backend, Inline-Stile an), wird keine Nonce ergänzt, weil Browser `'unsafe-inline'` neben einer Nonce ignorieren. Schalter *Nonce für Skripte und Stile* (Standard an; bei einem Ganzseiten-Cache ausschalten). Die Anzeige der Richtlinie zeigt `'nonce-…'`.
 - Schutz (IPS): **Freundliche Antwort auf die Suche nach anderen CMS** (optional, Einstellungen > Schutz (IPS) > *Suche nach anderen CMS*). Wer `/wp-admin`, `/wp-login.php`, `/typo3/`, `/administrator/` oder `/user/login` aufruft, bekommt statt der Fehlerseite eine kleine, animierte Seite: „Sie suchen WordPress? Da müssen wir Sie enttäuschen.“ – ohne zu verraten, welches System die Website verwendet. Status 404, keine Skripte, Deutsch/Englisch nach Browser. Wiederholte Versuche sperren wie gewohnt. Vorschau unter Werkzeuge. Standardmäßig aus.
 
 ### Geändert
