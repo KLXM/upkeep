@@ -158,6 +158,36 @@ final class Ui
         return $on ? self::badge(self::t('upkeep_active'), 'ok') : self::badge(self::t('upkeep_inactive'), 'muted');
     }
 
+    /** Kennzeichen „Schutz ein/aus“ und „Nur beobachten“ für die Köpfe der Schutz-Seiten */
+    public static function ipsBadges(): string
+    {
+        $addon = rex_addon::get('upkeep');
+        $on = (bool) $addon->getConfig('ips_active', false);
+        $html = self::badge(self::t($on ? 'upkeep_list_ips_on' : 'upkeep_list_ips_off'), $on ? 'ok' : 'danger');
+        if ($on && $addon->getConfig('ips_monitor_only', false)) {
+            $html .= ' ' . self::badge(self::t('upkeep_set_ips_monitor_only'), 'info');
+        }
+        return $html;
+    }
+
+    /** Deutlicher Hinweis unter dem Kopf der Schutz-Seiten, wenn der Schutz aus ist oder nur beobachtet */
+    public static function ipsNotice(): string
+    {
+        $addon = rex_addon::get('upkeep');
+        if (!$addon->getConfig('ips_active', false)) {
+            $key = 'upkeep_ips_notice_off';
+        } elseif ($addon->getConfig('ips_monitor_only', false)) {
+            $key = 'upkeep_ips_notice_monitor';
+        } else {
+            return '';
+        }
+        $html = '<strong>' . rex_escape(self::t($key . '_title')) . '</strong> ' . rex_escape(self::t($key . '_text'));
+        if (\rex::requireUser()->isAdmin()) {
+            $html .= ' <a href="' . \rex_url::backendPage('upkeep/settings', ['section' => 'ips']) . '">' . rex_escape(self::t('upkeep_ips_notice_settings')) . '</a>';
+        }
+        return 'upkeep_ips_notice_off' === $key ? \rex_view::warning($html) : \rex_view::info($html);
+    }
+
     /** Titel über einer Liste, optional mit Anzahl */
     public static function listTitle(string $title, ?int $count = null): string
     {

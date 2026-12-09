@@ -110,15 +110,12 @@ $isAdmin = rex::requireUser()->isAdmin();
 $hadError = str_contains(implode('', $messages), 'alert-danger');
 
 // Kopf
-$ipsOn = (bool) $addon->getConfig('ips_active', false);
-$actions = Ui::badge($t($ipsOn ? 'upkeep_list_ips_on' : 'upkeep_list_ips_off'), $ipsOn ? 'ok' : 'muted');
-if ($ipsOn && $addon->getConfig('ips_monitor_only', false)) {
-    $actions .= ' ' . Ui::badge($t('upkeep_set_ips_monitor_only'), 'info');
-}
+$actions = Ui::ipsBadges();
 if ($isAdmin) {
     $actions .= ' <a class="btn btn-default" href="' . rex_url::backendPage('upkeep/settings', ['section' => 'ips']) . '">' . rex_escape($t('upkeep_nav_settings')) . '</a>';
 }
 echo Ui::hero($t('upkeep_list_blocked_title'), $t('upkeep_list_blocked_intro'), Ui::icon('fa-shield', 'blue'), $actions);
+echo Ui::ipsNotice();
 
 echo implode('', $messages);
 

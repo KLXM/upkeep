@@ -7,16 +7,14 @@ use rex_addon;
 /**
  * Seiten, die nur bei eingeschaltetem Modul erreichbar sind.
  * Ausgeschaltete Module: Menüpunkt ausgeblendet, direkter Aufruf zeigt nur einen Hinweis (keine Bearbeitung).
- * Ereignisse und Statistik bleiben sichtbar – sie zeigen den bisherigen Verlauf.
+ * Die Seiten des Schutzes (IPS) bleiben immer sichtbar: Ereignisse, Sperrliste, Positivliste und Muster müssen
+ * sich gerade dann prüfen lassen, wenn der Schutz wegen einer Fehlsperre ausgeschaltet wurde (Ui::ipsNotice).
  */
 final class ModuleGate
 {
     /** Seite (ohne „upkeep/“) => [Schalter, Standardwert, Abschnitt in den Einstellungen] */
     public const PAGES = [
         'maintenance/redirects' => ['domain_mapping_active', 0, 'redirects'],
-        'protection/blocked' => ['ips_active', 0, 'ips'],
-        'protection/allowlist' => ['ips_active', 0, 'ips'],
-        'protection/patterns' => ['ips_active', 0, 'ips'],
         'protection/forms' => ['form_protection_active', 0, 'forms'],
         'protection/mail' => ['mail_security_active', 0, 'mail'],
         'advisor' => ['advisor_active', 1, 'advisor'],

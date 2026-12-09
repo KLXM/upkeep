@@ -2073,6 +2073,11 @@ upkeep_storage_empty_categories = Leere Bereiche ({0})
 # upkeep 3 (lists)
 upkeep_list_ips_on = Schutz eingeschaltet
 upkeep_list_ips_off = Schutz ausgeschaltet
+upkeep_ips_notice_off_title = Der Schutz (IPS) ist ausgeschaltet.
+upkeep_ips_notice_off_text = Zurzeit wird niemand gesperrt und nichts protokolliert. Die Einträge hier sind der Stand von vorher – sie lassen sich prüfen und bearbeiten und gelten wieder, sobald der Schutz eingeschaltet ist.
+upkeep_ips_notice_monitor_title = Nur beobachten ist eingeschaltet.
+upkeep_ips_notice_monitor_text = Treffer werden protokolliert, aber niemand wird gesperrt – auch die Einträge der Sperrliste werden zurzeit nicht angewendet.
+upkeep_ips_notice_settings = Zu den Einstellungen
 upkeep_list_events_intro = Angriffsversuche, die der Schutz auf der Website erkannt hat.
 upkeep_list_blocked_title = Gesperrte IP-Adressen
 upkeep_list_blocked_intro = Adressen ohne Zugriff auf die Website – automatisch oder von Hand gesperrt.

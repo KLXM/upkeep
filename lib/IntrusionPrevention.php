@@ -253,7 +253,8 @@ class IntrusionPrevention
             return;
         }
 
-        if (self::isBlocked($clientIp)) {
+        // „Nur beobachten“: auch bestehende Sperren werden nicht angewendet (wie im Guard)
+        if (!self::isMonitorOnlyMode() && self::isBlocked($clientIp)) {
             self::blockRequest('IP bereits gesperrt', $clientIp, $requestUri);
         }
 
