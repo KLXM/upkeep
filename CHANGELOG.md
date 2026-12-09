@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.8.0-beta2 (unveröffentlicht)
+## 3.8.0-beta2 (2026-12-09)
 
 ### Behoben
 - Schutz (IPS): **„Nur beobachten“ wendet auch bestehende Sperren nicht mehr an.** Bisher wurden nur neue Sperren unterdrückt; Adressen, die schon auf der Sperrliste standen, sahen weiter die Sperrseite. Der Guard für Fremdsoftware verhielt sich bereits richtig.
