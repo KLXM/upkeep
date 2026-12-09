@@ -33,12 +33,9 @@ $periodFilter = ['from' => date('Y-m-d', $range['from_ts']), 'to' => date('Y-m-d
 $eventsUrl = static fn (array $filter = []): string => rex_url::backendPage($eventsPage, $filter + $periodFilter);
 
 // Kopf
-$ipsOn = (bool) $addon->getConfig('ips_active', false);
-$actions = Ui::badge($t($ipsOn ? 'upkeep_list_ips_on' : 'upkeep_list_ips_off'), $ipsOn ? 'ok' : 'muted');
-if ($ipsOn && $addon->getConfig('ips_monitor_only', false)) {
-    $actions .= ' ' . Ui::badge($t('upkeep_set_ips_monitor_only'), 'info');
-}
+$actions = Ui::ipsBadges();
 echo Ui::hero($t('upkeep_nav_protection_stats'), $t('upkeep_stats_intro'), Ui::icon('fa-bar-chart', 'indigo'), $actions);
+echo Ui::ipsNotice();
 
 // Zeitraum
 $items = [];

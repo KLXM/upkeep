@@ -115,12 +115,12 @@ $t = static fn (string $key, string ...$args): string => rex_i18n::rawMsg($key, 
 $isAdmin = rex::requireUser()->isAdmin();
 
 // Kopf
-$ipsOn = (bool) $addon->getConfig('ips_active', false);
-$actions = Ui::badge($t($ipsOn ? 'upkeep_list_ips_on' : 'upkeep_list_ips_off'), $ipsOn ? 'ok' : 'muted');
+$actions = Ui::ipsBadges();
 if ($isAdmin) {
     $actions .= ' <a class="btn btn-default" href="' . rex_url::backendPage('upkeep/settings', ['section' => 'ips']) . '">' . rex_escape($t('upkeep_nav_settings')) . '</a>';
 }
 echo Ui::hero($t('upkeep_nav_protection_patterns'), $t('upkeep_list_patterns_intro'), Ui::icon('fa-shield', 'blue'), $actions);
+echo Ui::ipsNotice();
 
 // --- Umschalter -----------------------------------------------------------
 echo Ui::segmented([

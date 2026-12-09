@@ -2058,6 +2058,11 @@ upkeep_storage_empty_categories = Empty categories ({0})
 # upkeep 3 (lists)
 upkeep_list_ips_on = Protection switched on
 upkeep_list_ips_off = Protection switched off
+upkeep_ips_notice_off_title = Protection (IPS) is switched off.
+upkeep_ips_notice_off_text = Nobody is blocked and nothing is logged at the moment. The entries here are from before – you can review and edit them, and they apply again as soon as protection is switched on.
+upkeep_ips_notice_monitor_title = Monitor only is switched on.
+upkeep_ips_notice_monitor_text = Hits are logged, but nobody is blocked – entries on the block list are not applied either at the moment.
+upkeep_ips_notice_settings = Go to settings
 upkeep_list_events_intro = Attacks on the website detected by the protection.
 upkeep_list_blocked_title = Blocked IP addresses
 upkeep_list_blocked_intro = Addresses without access to the website – blocked automatically or manually.

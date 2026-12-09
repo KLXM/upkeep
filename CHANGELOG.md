@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.8.0-beta2 (2026-12-09)
+
+### Behoben
+- Schutz (IPS): **„Nur beobachten“ wendet auch bestehende Sperren nicht mehr an.** Bisher wurden nur neue Sperren unterdrückt; Adressen, die schon auf der Sperrliste standen, sahen weiter die Sperrseite. Der Guard für Fremdsoftware verhielt sich bereits richtig.
+- Schutz (IPS): **Sperrliste, Positivliste und Muster bleiben sichtbar, wenn der Schutz ausgeschaltet ist.** Bisher waren sie dann ausgeblendet – gerade nach einer Fehlsperre ließ sich so nicht prüfen, wer gesperrt war, oder vor dem Wiedereinschalten eine Adresse freigeben. Auch der Link „Anzeigen“ der Kachel *Gesperrte IPs* führte ins Leere.
+
+### Geändert
+- Schutz (IPS): Ist der Schutz aus oder auf „Nur beobachten“, steht auf allen Schutz-Seiten (Ereignisse, Statistik, Sperrliste, Positivliste, Muster) ein deutlicher Hinweis; das Kennzeichen „Schutz ausgeschaltet“ ist rot statt grau.
+
+### Rückwärtskompatibel
+Ja. Keine Änderung an Einstellungen oder Datenbank.
+
 ## 3.8.0-beta1 (2026-12-06)
 
 ### Neu
