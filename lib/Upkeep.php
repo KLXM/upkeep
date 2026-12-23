@@ -4,7 +4,9 @@ namespace KLXM\Upkeep;
 
 use rex;
 use rex_addon;
+use rex_article;
 use rex_backend_login;
+use rex_clang;
 use rex_config;
 use rex_dir;
 use rex_extension;
@@ -550,15 +552,26 @@ class Upkeep
      */
     private static function isAllowedPath(): bool
     {
-        $allowedPathsList = rex_extension::registerPoint(new rex_extension_point('UPKEEP_ALLOWED_PATHS', []));
-        if (!is_array($allowedPathsList) || $allowedPathsList === []) {
-            return false;
-        }
-
         $path = rawurldecode((string) (parse_url(rex_server('REQUEST_URI', 'string', '/'), PHP_URL_PATH) ?? '/'));
         if (str_contains($path, '..')) {
             return false;
         }
+
+        // Im Backend gewählte Artikel (z. B. Impressum, Datenschutz): genauer Vergleich mit ihrer Adresse
+        foreach (self::allowedArticleUrls() as $url) {
+            if (rtrim($url['path'], '/') === rtrim($path, '/')
+                && (null === $url['host'] || strcasecmp($url['host'], (string) rex_server('HTTP_HOST', 'string', '')) === 0)) {
+                return true;
+            }
+        }
+
+        $configured = preg_split('/\R/', (string) self::getConfig('allowed_paths', '')) ?: [];
+        $allowedPathsList = rex_extension::registerPoint(new rex_extension_point('UPKEEP_ALLOWED_PATHS', []));
+        $allowedPathsList = array_merge(is_array($allowedPathsList) ? $allowedPathsList : [], $configured);
+        if ($allowedPathsList === []) {
+            return false;
+        }
+
         $base = rtrim((string) (parse_url(rex_url::frontend(), PHP_URL_PATH) ?? '/'), '/');
         $relative = ($base !== '' && str_starts_with($path, $base . '/')) ? substr($path, strlen($base)) : $path;
 
@@ -572,6 +585,63 @@ class Upkeep
             }
         }
         return false;
+    }
+
+    /** @return list<int> IDs der Artikel, die während der Wartung erreichbar bleiben */
+    public static function allowedArticleIds(): array
+    {
+        $ids = array_map('intval', explode(',', (string) self::getConfig('allowed_articles', '')));
+        return array_values(array_unique(array_filter($ids, static fn (int $id) => $id > 0)));
+    }
+
+    /**
+     * Adressen der freigegebenen Artikel in allen Sprachen.
+     *
+     * @return list<array{path: string, host: ?string}>
+     */
+    private static function allowedArticleUrls(): array
+    {
+        $urls = [];
+        foreach (self::allowedArticleIds() as $id) {
+            foreach (rex_clang::getAllIds(true) as $clangId) {
+                $article = rex_article::get($id, $clangId);
+                if (!$article instanceof rex_article || !$article->isOnline()) {
+                    continue;
+                }
+                $url = $article->getUrl();
+                $urls[] = [
+                    'path' => rawurldecode((string) (parse_url($url, PHP_URL_PATH) ?? '/')),
+                    'host' => parse_url($url, PHP_URL_HOST) ?: null,
+                ];
+            }
+        }
+        return $urls;
+    }
+
+    /**
+     * Links auf die freigegebenen Artikel für die Wartungsseite (aktuelle Sprache, aktuelle Domain).
+     *
+     * @return list<array{name: string, url: string}>
+     */
+    public static function allowedArticleLinks(): array
+    {
+        $clangId = rex_clang::getCurrentId();
+        $currentDomain = rex_addon::get('yrewrite')->isAvailable() ? rex_yrewrite::getCurrentDomain()?->getName() : null;
+        $links = [];
+        foreach (self::allowedArticleIds() as $id) {
+            $article = rex_article::get($id, $clangId) ?? rex_article::get($id);
+            if (!$article instanceof rex_article || !$article->isOnline()) {
+                continue;
+            }
+            if (null !== $currentDomain && 'default' !== $currentDomain) {
+                $domain = rex_yrewrite::getDomainByArticleId($id, $article->getClangId());
+                if (null !== $domain && 'default' !== $domain->getName() && $domain->getName() !== $currentDomain) {
+                    continue;
+                }
+            }
+            $links[] = ['name' => $article->getName(), 'url' => $article->getUrl()];
+        }
+        return $links;
     }
 
     /**

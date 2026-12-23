@@ -138,6 +138,23 @@ if ('post' === rex_request_method()) {
                         continue 2;
                     }
                     break;
+                case 'idlist':
+                    $ids = array_filter(array_map('intval', explode(',', $value)), static fn (int $id) => $id > 0);
+                    $value = implode(',', array_unique($ids));
+                    break;
+                case 'media':
+                    if ('' !== $value && null === rex_media::get($value)) {
+                        $errors[] = rex_i18n::rawMsg('upkeep_set_error_media', $label($key));
+                        continue 2;
+                    }
+                    break;
+                case 'color':
+                    if ('' !== $value && !preg_match('/^#[0-9a-f]{6}$/i', $value)) {
+                        $errors[] = rex_i18n::rawMsg('upkeep_set_error_color', $label($key));
+                        continue 2;
+                    }
+                    $value = strtolower($value);
+                    break;
                 case 'langcode':
                     if (!preg_match('/^[a-z]{2}([_-][a-z]{2})?$/i', $value)) {
                         $errors[] = rex_i18n::rawMsg('upkeep_set_error_langcode', $value);
@@ -294,6 +311,15 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
                     . '</div>';
             }
             return $html;
+        case 'articles':
+            return Ui::row($label($key), rex_var_linklist::getWidget((int) $field['widgetId'], $key, (string) $value), $help($key), 'REX_LINKLIST_SELECT_' . (int) $field['widgetId'], '', true);
+        case 'media':
+            return Ui::row($label($key), rex_var_media::getWidget((int) $field['widgetId'], $key, (string) $value, ['types' => 'jpg,jpeg,png,gif,svg,webp,avif']), $help($key), 'REX_MEDIA_' . (int) $field['widgetId']);
+        case 'color':
+            $color = (string) $value;
+            return Ui::row($label($key), '<div class="upk-color"><input class="form-control upk-mono" type="text" id="' . $id . '" name="' . rex_escape($key) . '" value="' . rex_escape($color) . '"'
+                . ' placeholder="' . rex_escape((string) ($field['placeholder'] ?? '')) . '" pattern="#[0-9a-fA-F]{6}" maxlength="7">'
+                . '<span class="upk-color-swatch" aria-hidden="true" style="background:' . rex_escape('' !== $color ? $color : (string) ($field['placeholder'] ?? 'transparent')) . '"></span></div>', $help($key), $id);
         case 'password':
             $isSet = '' !== (string) $addon->getConfig($field['hashKey'], '') || '' !== (string) $addon->getConfig($key, '');
             return Ui::row($label($key), '<input class="form-control" type="password" autocomplete="new-password" minlength="8" id="' . $id . '" name="' . rex_escape($key) . '" placeholder="'

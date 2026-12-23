@@ -568,3 +568,8 @@ details.upk-group[open] > summary { border-bottom: 1px solid var(--upk-sep); }
 /* Hinweisbalken im Backend */
 .upk-backend-notice { display: flex; gap: 8px; align-items: baseline; }
 .upk-backend-notice .close { order: 2; margin-left: auto; }
+
+/* Farbfeld in den Einstellungen: Muster links im Eingabefeld */
+.upk-color { position: relative; }
+.upk-color .form-control { padding-left: 38px; }
+.upk-color-swatch { position: absolute; left: 7px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, .2); pointer-events: none; }

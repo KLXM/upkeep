@@ -9,7 +9,8 @@ use rex_addon;
  * Die Seite pages/settings.php rendert und speichert ausschließlich anhand dieser Definition.
  *
  * Feldtypen: switch, text, email, number, textarea, select, password (nur setzen, wird als Hash gespeichert),
- * secret (nur anzeigen + neu erzeugen), langtexts (Texte der Wartungsseite je Sprache).
+ * secret (nur anzeigen + neu erzeugen), langtexts (Texte der Wartungsseite je Sprache),
+ * articles (Artikelliste, widgetId), media (Datei aus dem Medienpool, widgetId), color (#rrggbb oder leer).
  */
 final class SettingsSections
 {
@@ -48,6 +49,10 @@ final class SettingsSections
                         ['key' => 'allowed_ips', 'type' => 'textarea', 'default' => '', 'validate' => 'iplist', 'currentIp' => true],
                         ['key' => 'frontend_password', 'type' => 'password', 'hashKey' => 'frontend_password_hash'],
                     ]],
+                    ['title' => 'upkeep_set_group_exceptions', 'fields' => [
+                        ['key' => 'allowed_articles', 'type' => 'articles', 'default' => '', 'validate' => 'idlist', 'widgetId' => 71],
+                        ['key' => 'allowed_paths', 'type' => 'textarea', 'default' => '', 'placeholder' => "/media/\n/sitemap.xml"],
+                    ]],
                     ['title' => 'upkeep_set_group_bypass', 'fields' => [
                         ['key' => 'allow_bypass_param', 'type' => 'switch', 'default' => 0],
                         ['key' => 'bypass_param_key', 'type' => 'text', 'default' => 'access', 'validate' => 'paramname'],
@@ -60,6 +65,14 @@ final class SettingsSections
                     ]],
                     ['title' => 'upkeep_set_group_backend', 'fields' => [
                         ['key' => 'backend_message', 'type' => 'textarea', 'default' => ''],
+                    ]],
+                    ['title' => 'upkeep_set_group_design', 'fields' => [
+                        ['key' => 'page_logo', 'type' => 'media', 'default' => '', 'validate' => 'media', 'widgetId' => 72],
+                        ['key' => 'page_primary_color', 'type' => 'color', 'default' => '', 'validate' => 'color', 'placeholder' => '#5b98d7'],
+                        ['key' => 'page_bg_color', 'type' => 'color', 'default' => '', 'validate' => 'color', 'placeholder' => '#f8f8f8'],
+                        ['key' => 'page_bg_image', 'type' => 'media', 'default' => '', 'validate' => 'media', 'widgetId' => 73],
+                        ['key' => 'page_countdown', 'type' => 'switch', 'default' => 1],
+                        ['key' => 'page_contact', 'type' => 'textarea', 'default' => '', 'placeholder' => "info@example.org\n01234 56789"],
                     ]],
                     ['title' => 'upkeep_set_group_texts', 'fields' => [
                         ['key' => 'multilanguage_enabled', 'type' => 'switch', 'default' => 1],

@@ -111,14 +111,40 @@ $showPasswordForm = Upkeep::hasFrontendPassword();
 // Geplantes Ende der Wartung
 $backAt = Upkeep::getSchedule()['end'];
 $backAtText = '';
+$isGerman = str_starts_with(strtolower($currentLanguage), 'de');
 if ($backAt > time()) {
-    $isGerman = str_starts_with(strtolower($currentLanguage), 'de');
     $backAtDate = $isGerman ? date('d.m.Y, H:i', $backAt) . ' Uhr' : date('Y-m-d H:i', $backAt);
     $customBackAt = trim((string) ($currentTexts['back_at'] ?? ''));
     $backAtText = '' !== $customBackAt
         ? str_replace('{0}', $backAtDate, $customBackAt)
         : rex_i18n::rawMsgInLocale('upkeep_frontend_back_at', $isGerman ? 'de_de' : 'en_gb', $backAtDate);
 }
+
+// Gestaltung, Kontakt und erreichbare Seiten
+$mediaUrl = static function (string $key) use ($addon): string {
+    $file = (string) $addon->getConfig($key, '');
+    return '' !== $file && null !== rex_media::get($file) ? rex_url::media($file) : '';
+};
+$logoUrl = $mediaUrl('page_logo');
+$bgImageUrl = $mediaUrl('page_bg_image');
+$color = static function (string $key) use ($addon): string {
+    $value = (string) $addon->getConfig($key, '');
+    return preg_match('/^#[0-9a-f]{6}$/i', $value) ? $value : '';
+};
+$primaryColor = $color('page_primary_color');
+$bgColor = $color('page_bg_color');
+$showCountdown = $backAt > time() && (bool) $addon->getConfig('page_countdown', 1);
+$contactLines = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $addon->getConfig('page_contact', '')) ?: [])));
+$contactHtml = array_map(static function (string $line): string {
+    if (filter_var($line, FILTER_VALIDATE_EMAIL)) {
+        return '<a href="mailto:' . rex_escape($line) . '">' . rex_escape($line) . '</a>';
+    }
+    if (preg_match('/^\+?[0-9][0-9 ()\/-]{4,}$/', $line)) {
+        return '<a href="tel:' . rex_escape(preg_replace('/[^0-9+]/', '', $line)) . '">' . rex_escape($line) . '</a>';
+    }
+    return rex_escape($line);
+}, $contactLines);
+$pageLinks = Upkeep::allowedArticleLinks();
 
 // Fehlerzustand des Passwortformulars (nur nach einem POST)
 $passwordErrorState = Upkeep::getPasswordError();
@@ -161,6 +187,23 @@ if ($passwordErrorState === 'locked') {
             }
         }
         
+<?php if ('' !== $primaryColor || '' !== $bgColor || '' !== $bgImageUrl): ?>
+        :root {
+            <?php if ('' !== $primaryColor): ?>--primary-color: <?= $primaryColor ?>; --button-hover: color-mix(in srgb, <?= $primaryColor ?> 85%, #000);<?php endif ?>
+            <?php if ('' !== $bgColor): ?>--bg-color: <?= $bgColor ?>;<?php endif ?>
+        }
+        <?php if ('' !== $bgImageUrl): ?>body { background: var(--bg-color) url("<?= rex_escape($bgImageUrl) ?>") center / cover no-repeat fixed; }<?php endif ?>
+<?php endif ?>
+        .maintenance-logo { display: block; max-width: 240px; max-height: 96px; margin: 0 auto 1.5rem; }
+        .language-switcher ~ .content-fade .maintenance-logo { margin-top: 2.75rem; }
+        .maintenance-countdown { display: flex; justify-content: center; gap: .75rem; margin: -1rem 0 2rem; }
+        .maintenance-countdown div { min-width: 4.2rem; padding: .5rem .25rem; border-radius: 6px; background: var(--bg-color); border: 1px solid var(--border-color); }
+        .maintenance-countdown strong { display: block; font-size: 1.6rem; line-height: 1.2; color: var(--primary-color); font-variant-numeric: tabular-nums; }
+        .maintenance-countdown span { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+        .maintenance-contact { margin-top: 1.5rem; font-size: .95rem; }
+        .maintenance-contact a, .maintenance-links a { color: var(--primary-color); }
+        .maintenance-links { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color); font-size: .9rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1.25rem; list-style: none; }
+
         * {
             box-sizing: border-box;
             margin: 0;
@@ -475,11 +518,15 @@ if ($passwordErrorState === 'locked') {
         <?php endif; ?>
         
         <div class="content-fade" id="main-content">
+            <?php if ('' !== $logoUrl): ?>
+            <img class="maintenance-logo" src="<?= rex_escape($logoUrl) ?>" alt="">
+            <?php else: ?>
             <svg class="maintenance-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="8" x2="12" y2="12"></line>
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
+            <?php endif ?>
             
             <h1 class="maintenance-title"><?= htmlspecialchars($title) ?></h1>
             <div class="maintenance-message">
@@ -487,9 +534,33 @@ if ($passwordErrorState === 'locked') {
             </div>
             <?php if ($backAtText !== ''): ?>
             <p class="maintenance-back-at"><time datetime="<?= htmlspecialchars(date('c', $backAt)) ?>"><?= htmlspecialchars($backAtText) ?></time></p>
+            <?php if ($showCountdown): ?>
+            <div class="maintenance-countdown" id="upkeep-countdown" aria-hidden="true">
+                <?php foreach (($isGerman ? ['d' => 'Tage', 'h' => 'Std.', 'm' => 'Min.', 's' => 'Sek.'] : ['d' => 'Days', 'h' => 'Hrs', 'm' => 'Min', 's' => 'Sec']) as $unit => $unitLabel): ?>
+                <div data-unit="<?= $unit ?>"><strong>–</strong><span><?= $unitLabel ?></span></div>
+                <?php endforeach ?>
+            </div>
+            <?php endif ?>
             <script>
-                // Nach dem geplanten Ende neu laden (mit kleiner Streuung, damit nicht alle Besucher gleichzeitig kommen)
-                setTimeout(function () { window.location.reload(); }, Math.min(<?= (int) (($backAt - time()) * 1000) ?> + Math.floor(Math.random() * 30000), 2147483000));
+                (function () {
+                    var remaining = <?= (int) ($backAt - time()) ?>, start = Date.now();
+                    // Nach dem geplanten Ende neu laden (mit kleiner Streuung, damit nicht alle Besucher gleichzeitig kommen)
+                    setTimeout(function () { window.location.reload(); }, Math.min(remaining * 1000 + Math.floor(Math.random() * 30000), 2147483000));
+                    var box = document.getElementById('upkeep-countdown');
+                    if (!box) { return; }
+                    function pad(n) { return (n < 10 ? '0' : '') + n; }
+                    function tick() {
+                        var left = Math.max(0, remaining - Math.floor((Date.now() - start) / 1000));
+                        var parts = { d: Math.floor(left / 86400), h: Math.floor(left % 86400 / 3600), m: Math.floor(left % 3600 / 60), s: left % 60 };
+                        Object.keys(parts).forEach(function (u) {
+                            var el = box.querySelector('[data-unit="' + u + '"]');
+                            el.hidden = u === 'd' && parts.d === 0;
+                            el.firstChild.textContent = u === 'd' ? parts.d : pad(parts[u]);
+                        });
+                    }
+                    tick();
+                    setInterval(tick, 1000);
+                })();
             </script>
             <?php endif; ?>
             
@@ -508,6 +579,18 @@ if ($passwordErrorState === 'locked') {
                 <?php endif; ?>
             </form>
             <?php endif; ?>
+
+            <?php if ($contactHtml !== []): ?>
+            <p class="maintenance-contact"><?= implode('<br>', $contactHtml) ?></p>
+            <?php endif ?>
+
+            <?php if ($pageLinks !== []): ?>
+            <ul class="maintenance-links">
+                <?php foreach ($pageLinks as $link): ?>
+                <li><a href="<?= rex_escape($link['url']) ?>"><?= rex_escape($link['name']) ?></a></li>
+                <?php endforeach ?>
+            </ul>
+            <?php endif ?>
         </div>
     </div>
 
