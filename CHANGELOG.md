@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.8.0-beta3 (unveröffentlicht)
+## 3.8.0-beta3 (2026-12-24)
 
 ### Behoben
 - Wartung: **Die Website-Wartung sperrt mit YRewrite jetzt immer.** Bisher blieb die Website erreichbar, wenn die Wartung eingeschaltet, aber weder „Alle Domains sperren“ noch eine einzelne Domain gewählt war (#95). Jetzt gilt: Ohne Auswahl, bei nur einer Domain oder wenn alle gewählt sind, gilt die Wartung für alle Domains.
