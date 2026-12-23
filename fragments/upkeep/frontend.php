@@ -438,9 +438,13 @@ if ($passwordErrorState === 'locked') {
         .content-fade.fading {
             opacity: 0.3;
         }
+        .upkeep-preview-note { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; padding: .5rem 1rem; background: #c33534; color: #fff; font: 600 14px/1.4 system-ui, sans-serif; text-align: center; }
     </style>
 </head>
 <body>
+    <?php if ($this->getVar('preview', false)): ?>
+    <div class="upkeep-preview-note" role="note"><?= rex_escape($addon->i18n('upkeep_maint_preview_note')) ?></div>
+    <?php endif ?>
     <div class="maintenance-container">
         <?php if ($multilanguageEnabled && count($languageTexts) > 1): ?>
         <div class="language-switcher">

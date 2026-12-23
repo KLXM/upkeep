@@ -71,6 +71,10 @@ rex_extension::register('PACKAGES_INCLUDED', static function () use ($addon, $sa
     }
 
     rex_view::addCssFile($addon->getAssetsUrl('css/upkeep.css'));
+    // Umbenannte Domains behalten ihre Auswahl für die Website-Wartung
+    if (rex::getUser()) {
+        $safe(static fn () => Upkeep::syncDomainNames());
+    }
     if ('upkeep' === rex_be_controller::getCurrentPagePart(1)) {
         rex_view::addCssFile($addon->getAssetsUrl('css/storage.css'));
         if ('protection' === rex_be_controller::getCurrentPagePart(2) && 'stats' === rex_be_controller::getCurrentPagePart(3)) {

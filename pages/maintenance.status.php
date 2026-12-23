@@ -12,6 +12,11 @@ $addon = rex_addon::get('upkeep');
 $user = rex::requireUser();
 $csrf = rex_csrf_token::factory('upkeep_maintenance');
 
+// Vorschau der Wartungsseite (neues Fenster)
+if (rex_get('preview', 'bool')) {
+    Upkeep::previewMaintenancePage();
+}
+
 // Zeitplan fällig? (Status vor der Anzeige aktualisieren)
 Upkeep::applySchedule();
 
@@ -50,5 +55,6 @@ if ($user->isAdmin()) {
 echo Ui::maintenanceHead('status')
     . '<form method="post" action="' . rex_url::currentBackendPage() . '">' . $csrf->getHiddenField() . '<input type="hidden" name="upk_save" value="1">'
     . Ui::group('', $switches, rex_i18n::rawMsg('upkeep_maint_admin_note'))
-    . '<div class="upk-settings-actions"><a class="btn btn-default" href="' . rex_escape(rex_url::frontend()) . '" target="_blank" rel="noopener">' . rex_escape(rex_i18n::rawMsg('upkeep_maint_preview')) . '</a>'
+    . '<div class="upk-settings-actions"><a class="btn btn-default" href="' . rex_url::backendPage('upkeep/maintenance/status', ['preview' => 1]) . '" target="_blank" rel="noopener"><i class="rex-icon fa fa-eye" aria-hidden="true"></i> ' . rex_escape(rex_i18n::rawMsg('upkeep_maint_preview_page')) . '</a>'
+    . '<a class="btn btn-default" href="' . rex_escape(rex_url::frontend()) . '" target="_blank" rel="noopener">' . rex_escape(rex_i18n::rawMsg('upkeep_maint_preview')) . '</a>'
     . '<button type="submit" class="btn btn-save">' . rex_escape(rex_i18n::rawMsg('upkeep_set_save')) . '</button></div></form>';

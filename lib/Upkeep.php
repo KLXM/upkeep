@@ -111,6 +111,44 @@ class Upkeep
     }
 
     /**
+     * Umbenannte YRewrite-Domains behalten ihre Auswahl: Die Auswahl ist nach Domain-Namen gespeichert,
+     * daher merkt sich upkeep die Namen je Domain-ID und schiebt die Auswahl bei einer Umbenennung mit.
+     * Läuft bei Backend-Anfragen; schreibt nur, wenn sich etwas geändert hat.
+     */
+    public static function syncDomainNames(): void
+    {
+        if (!rex_addon::get('yrewrite')->isAvailable()) {
+            return;
+        }
+        $current = [];
+        foreach (rex_yrewrite::getDomains() as $name => $domain) {
+            if ('default' !== $name && $domain->getId()) {
+                $current[(int) $domain->getId()] = (string) $name;
+            }
+        }
+        $known = (array) self::getConfig('domain_names', []);
+        $known = array_combine(array_map('intval', array_keys($known)), array_map('strval', $known)) ?: [];
+        if ($known === $current) {
+            return;
+        }
+        $addon = self::getAddon();
+        // ID bekannt, Name anders = umbenannt
+        $renamed = array_diff_assoc(array_intersect_key($current, $known), array_intersect_key($known, $current));
+        if ([] !== $renamed) {
+            $status = (array) self::getConfig('domain_status', []);
+            // erst alle alten und neuen Namen entfernen, damit getauschte Namen sich nicht überschreiben
+            $moved = array_diff_key($status, array_flip(array_intersect_key($known, $renamed)), array_flip($renamed));
+            foreach ($renamed as $id => $newName) {
+                if (array_key_exists($known[$id], $status)) {
+                    $moved[$newName] = $status[$known[$id]];
+                }
+            }
+            $addon->setConfig('domain_status', $moved);
+        }
+        $addon->setConfig('domain_names', $current);
+    }
+
+    /**
      * Welche Domains die Website-Wartung sperrt: null = alle Domains, sonst die ausgewählten.
      * Alle gelten, wenn „alle Domains“ gewählt ist, es höchstens eine Domain gibt oder keine
      * (noch vorhandene) Domain ausgewählt ist – eine eingeschaltete Wartung sperrt also nie nichts.
@@ -443,11 +481,13 @@ class Upkeep
             }
 
             if (self::hasValidSessionFlag()) {
+                self::showBypassNotice();
                 return;
             }
 
             if (self::isBypassParamValid()) {
                 self::authorizeSession(self::bypassSessionToken());
+                self::showBypassNotice();
                 return;
             }
 
@@ -458,6 +498,7 @@ class Upkeep
             }
 
             if (self::isIpAllowed() || self::isPasswordValid() || self::isUserAllowed()) {
+                self::showBypassNotice();
                 return;
             }
 
@@ -471,6 +512,36 @@ class Upkeep
         }
 
         self::sendMaintenancePage();
+    }
+
+    /**
+     * Wer trotz Wartung auf die Website kommt (Login, IP, Passwort, Link), sieht einen kleinen Hinweis,
+     * damit die Sperre nicht vergessen wird. Ohne Skript, schließbar, abschaltbar (frontend_bypass_notice).
+     */
+    private static function showBypassNotice(): void
+    {
+        if (!self::getConfig('frontend_bypass_notice', 1) || '' !== rex_request('rex-api-call', 'string', '')) {
+            return;
+        }
+        rex_extension::register('OUTPUT_FILTER', static function (rex_extension_point $ep) {
+            $html = (string) $ep->getSubject();
+            if (!str_contains($html, '</body>')) {
+                return $html;
+            }
+            $nonce = rex_response::getNonce();
+            $bar = '<style nonce="' . rex_escape($nonce) . '">'
+                . '#upkeep-bypass-close{position:absolute;opacity:0;pointer-events:none}'
+                . '#upkeep-bypass-close:checked+.upkeep-bypass{display:none}'
+                . '.upkeep-bypass{position:fixed;left:12px;bottom:12px;z-index:2147483000;max-width:calc(100vw - 24px);display:flex;gap:10px;align-items:center;'
+                . 'padding:8px 12px;border-radius:8px;background:#c33534;color:#fff;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}'
+                . '.upkeep-bypass label{margin:0;cursor:pointer;font-size:18px;line-height:1;opacity:.85}'
+                . '</style>'
+                . '<input type="checkbox" id="upkeep-bypass-close" aria-hidden="true" tabindex="-1">'
+                . '<div class="upkeep-bypass" role="status"><span>' . rex_escape(rex_i18n::rawMsg('upkeep_frontend_bypass_notice')) . '</span>'
+                . '<label for="upkeep-bypass-close" title="' . rex_escape(rex_i18n::rawMsg('upkeep_backend_notice_close')) . '">&times;</label></div>';
+            $pos = strripos($html, '</body>');
+            return substr($html, 0, $pos) . $bar . substr($html, $pos);
+        }, rex_extension::LATE);
     }
 
     /**
@@ -514,11 +585,19 @@ class Upkeep
         return $path === $prefix || str_starts_with($path, $prefix . '/');
     }
 
-    private static function sendMaintenancePage(): never
+    /**
+     * Vorschau der Wartungsseite für das Backend (Status 200, mit Hinweis „Vorschau“), auch wenn die Wartung aus ist.
+     */
+    public static function previewMaintenancePage(): never
+    {
+        self::sendMaintenancePage(true);
+    }
+
+    private static function sendMaintenancePage(bool $preview = false): never
     {
         $httpStatusCode = (int) self::getConfig('http_status_code', rex_response::HTTP_SERVICE_UNAVAILABLE);
-        if ($httpStatusCode < 200 || $httpStatusCode > 599) {
-            $httpStatusCode = 503;
+        if ($httpStatusCode < 200 || $httpStatusCode > 599 || $preview) {
+            $httpStatusCode = $preview ? 200 : 503;
         }
 
         rex_response::cleanOutputBuffers();
@@ -527,7 +606,7 @@ class Upkeep
             // Geplantes Ende: Suchmaschinen und Clients genau bis dahin vertrösten
             $end = self::getSchedule()['end'];
             $retryAfter = $end > time() ? $end - time() : (int) self::getConfig('retry_after', 0);
-            if ($retryAfter > 0) {
+            if ($retryAfter > 0 && !$preview) {
                 header('Retry-After: ' . $retryAfter);
             }
             header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -537,11 +616,12 @@ class Upkeep
             header('Content-Type: text/html; charset=utf-8');
         }
 
-        if ((bool) self::getConfig('silent_mode', false)) {
+        if ((bool) self::getConfig('silent_mode', false) && !$preview) {
             exit;
         }
 
         $fragment = new rex_fragment();
+        $fragment->setVar('preview', $preview, false);
         echo $fragment->parse('upkeep/frontend.php');
         exit;
     }

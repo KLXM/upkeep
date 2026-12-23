@@ -44,6 +44,7 @@ final class SettingsSections
                 'groups' => [
                     ['title' => 'upkeep_set_group_access', 'fields' => [
                         ['key' => 'bypass_logged_in', 'type' => 'switch', 'default' => 1],
+                        ['key' => 'frontend_bypass_notice', 'type' => 'switch', 'default' => 1],
                         ['key' => 'allowed_ips', 'type' => 'textarea', 'default' => '', 'validate' => 'iplist', 'currentIp' => true],
                         ['key' => 'frontend_password', 'type' => 'password', 'hashKey' => 'frontend_password_hash'],
                     ]],

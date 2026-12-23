@@ -17,6 +17,10 @@
 - Wartung: **Text der Backend-Meldung pflegbar** (Einstellungen > Wartung > Backend-Meldung). Redakteure sehen ihn auf der Sperrseite, dazu das geplante Ende.
 - Wartung: **Hinweisbalken im Backend, schließbar.** Eine geplante Backend-Wartung kündigt ein Balken für alle Benutzer an, mit Zeitraum und Text der Backend-Meldung. Admins sehen während einer Backend-Sperre einen Hinweis darauf. Geschlossen bleibt der Balken für die Sitzung des Browsers; ändert sich der Inhalt, erscheint er wieder.
 - Wartung: **Umgehungs-Link je Domain.** Die Freischaltung gilt je Domain. *Wartung > Zugang* und die Einstellungen zeigen deshalb für jede Domain den passenden Link mit Kopier-Knopf; bisher gab es nur den Link der Hauptdomain.
+- Wartung: **Wartungsseite ansehen.** Ein Knopf unter *Wartung > Status* zeigt die Wartungsseite so, wie Besucher sie sehen, mit einem Vorschau-Hinweis. Die Wartung muss dafür nicht eingeschaltet sein.
+- Wartung: **Hinweis für Freigeschaltete.** Wer trotz Website-Wartung auf die Website kommt (Anmeldung, IP, Passwort, Link), sieht unten links einen schließbaren Hinweis, dass Besucher die Wartungsseite sehen. Abschaltbar in den Einstellungen.
+- Wartung: **Umbenannte Domains behalten ihre Auswahl.** Wird eine Domain in YRewrite umbenannt, übernimmt upkeep die Auswahl unter *Wartung > Domains* auf den neuen Namen.
+- Konsole: `upkeep:mode status` zeigt Stand, Zeitplan und Domains; `upkeep:mode domains all` bzw. `upkeep:mode domains a.de,b.de` legt fest, für welche Domains die Website-Wartung gilt. `upkeep:mode backend|frontend off` verwirft auch einen geplanten Beginn.
 
 ### Update
 - War die Website-Wartung eingeschaltet, aber wegen fehlender Domain-Auswahl wirkungslos, schaltet das Update sie aus. Die Website bleibt damit so erreichbar wie vorher, statt nach dem Update unerwartet gesperrt zu sein. Ein Eintrag im System-Log nennt den Grund.
