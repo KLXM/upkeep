@@ -98,6 +98,9 @@ $currentTexts = [];
 if ($multilanguageEnabled && !empty($languageTexts)) {
     $currentTexts = $languagesByCode[$currentLanguage] ?? $languageTexts[0];
 }
+// Eigene Texte der Domain (Wartung > Domains) haben Vorrang
+$domainTexts = Upkeep::domainTexts();
+$currentTexts = array_merge($currentTexts, $domainTexts[$currentLanguage] ?? ($multilanguageEnabled ? [] : (reset($domainTexts) ?: [])));
 
 // Fallback auf alte Einstellungen wenn keine Mehrsprachigkeit oder keine Texte vorhanden
 $title = (string) ($currentTexts['title'] ?? $addon->getConfig('maintenance_page_title', 'Wartungsarbeiten'));

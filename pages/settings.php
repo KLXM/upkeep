@@ -20,13 +20,20 @@ if ('' !== ($probePreview = rex_get('probe_preview', 'string', ''))) {
     \KLXM\Upkeep\ProbePage::send($probePreview, true);
 }
 $sections = SettingsSections::all();
-$section = rex_request('section', 'string', 'general');
-if (!isset($sections[$section])) {
+// Eingebunden in eine andere Seite (z. B. Wartung > Zugang): nur dieser Bereich, ohne Seitenleiste
+$embedSection = isset($upkeepEmbedSection) && is_string($upkeepEmbedSection) && isset($sections[$upkeepEmbedSection]) ? $upkeepEmbedSection : null;
+$section = $embedSection ?? rex_request('section', 'string', 'general');
+// Die Wartung wird im Reiter Wartung eingestellt
+if (null === $embedSection && 'maintenance' === $section) {
+    rex_response::sendRedirect(rex_url::backendPage('upkeep/maintenance/access', [], false));
+}
+if (!isset($sections[$section]) || (null === $embedSection && isset($sections[$section]['embedded']))) {
     $section = 'general';
 }
 $def = $sections[$section];
 $csrf = rex_csrf_token::factory('upkeep_settings');
-$url = static fn (string $s) => rex_url::backendPage('upkeep/settings', ['section' => $s]);
+// Bereiche mit eigener Seite (Wartung) verlinken auf diese Seite
+$url = static fn (string $s) => rex_url::backendPage($sections[$s]['embedded'] ?? 'upkeep/settings', isset($sections[$s]['embedded']) ? [] : ['section' => $s]);
 $label = static fn (string $key) => rex_i18n::rawMsg('upkeep_set_' . $key);
 $help = static function (string $key) use ($addon): string {
     $k = 'upkeep_set_' . $key . '_help';
@@ -169,7 +176,7 @@ if ('post' === rex_request_method()) {
             $errors[] = rex_i18n::rawMsg('upkeep_set_exclude_warn_default');
         }
         // Guard (Software außerhalb von REDAXO): Einstellungen sofort ins Abbild übernehmen
-        if (in_array($section, ['general', 'ips', 'maintenance'], true)) {
+        if (in_array($section, ['general', 'ips', 'maint_access'], true)) {
             \KLXM\Upkeep\GuardSync::export();
         }
         $messages[] = $errors
@@ -250,7 +257,7 @@ if ('post' === rex_request_method()) {
 
 // ---------- Seitenleiste ----------
 $sidebar = '<nav class="upk-sidebar" aria-label="' . rex_escape(rex_i18n::rawMsg('upkeep_nav_settings')) . '">';
-$order = ['general', '-', 'maintenance', 'redirects', '-', 'ips', 'forms', 'mail', '-', 'advisor', 'reporting', 'api'];
+$order = ['general', '-', 'redirects', '-', 'ips', 'forms', 'mail', '-', 'advisor', 'reporting', 'api'];
 foreach ($order as $key) {
     if ('-' === $key) {
         $sidebar .= '<div class="upk-sidebar-sep"></div>';
@@ -367,11 +374,11 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
 };
 
 // ---------- Inhalt ----------
-$content = '<div class="upk-settings-head">' . Ui::icon($def['icon'], $def['color'])
+$content = null !== $embedSection ? '' : '<div class="upk-settings-head">' . Ui::icon($def['icon'], $def['color'])
     . '<div><h2>' . rex_escape(rex_i18n::rawMsg('upkeep_set_section_' . $section)) . '</h2><p>' . rex_escape(rex_i18n::rawMsg('upkeep_set_section_' . $section . '_desc')) . '</p></div></div>';
 $content .= implode('', $messages);
 // Hinter einem nicht eingetragenen Proxy sieht Upkeep alle Besucher unter dessen Adresse und würde ihn sperren
-if (in_array($section, ['general', 'ips', 'maintenance'], true) && null !== ($proxyHint = \KLXM\Upkeep\ClientIp::untrustedProxyHint())) {
+if (in_array($section, ['general', 'ips', 'maint_access'], true) && null !== ($proxyHint = \KLXM\Upkeep\ClientIp::untrustedProxyHint())) {
     $content .= rex_view::warning(rex_escape(rex_i18n::rawMsg('upkeep_set_proxy_untrusted', $proxyHint['ip'], $proxyHint['header'])));
 }
 
@@ -448,4 +455,4 @@ if ($tools) {
     $content .= Ui::group(rex_i18n::rawMsg('upkeep_set_group_tools'), $tools);
 }
 
-echo '<div class="upk-settings">' . $sidebar . '<div class="upk-settings-main">' . $content . '</div></div>';
+echo null !== $embedSection ? $content : '<div class="upk-settings">' . $sidebar . '<div class="upk-settings-main">' . $content . '</div></div>';

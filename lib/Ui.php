@@ -229,6 +229,7 @@ final class Ui
             'schedule' => ['fa-clock-o', 'teal', null !== $next, null === $next
                 ? \rex_i18n::rawMsg('upkeep_maint_nav_schedule_none')
                 : \rex_i18n::rawMsg($next[1] ? 'upkeep_maint_nav_schedule_from' : 'upkeep_maint_nav_schedule_until', date('d.m. H:i', $next[0]))],
+            'page' => ['fa-paint-brush', 'purple', null, \rex_i18n::rawMsg('upkeep_maint_nav_page_text', (string) $addon->getConfig('http_status_code', '503'))],
             'access' => ['fa-key', 'green', null, \rex_i18n::rawMsg('upkeep_maint_nav_access_count', (string) $access)],
             '-' => null,
             'redirects' => ['fa-share', 'indigo', (bool) $addon->getConfig('domain_mapping_active', false), ''],
@@ -259,7 +260,7 @@ final class Ui
     /** Kopf eines Wartungsabschnitts (wie bei den Einstellungen): Icon, Titel, Beschreibung */
     public static function maintenanceHead(string $key): string
     {
-        $icons = ['status' => ['fa-power-off', 'red'], 'domains' => ['fa-sitemap', 'blue'], 'schedule' => ['fa-clock-o', 'teal'], 'access' => ['fa-key', 'green']];
+        $icons = ['status' => ['fa-power-off', 'red'], 'domains' => ['fa-sitemap', 'blue'], 'schedule' => ['fa-clock-o', 'teal'], 'page' => ['fa-paint-brush', 'purple'], 'access' => ['fa-key', 'green']];
         [$icon, $color] = $icons[$key] ?? ['fa-wrench', 'gray'];
         return '<div class="upk-settings-head">' . self::icon($icon, $color)
             . '<div><h2>' . rex_escape(\rex_i18n::rawMsg('upkeep_nav_maintenance_' . $key)) . '</h2><p>' . rex_escape(\rex_i18n::rawMsg('upkeep_maint_' . $key . '_desc')) . '</p></div></div>';

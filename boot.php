@@ -89,10 +89,10 @@ rex_extension::register('PACKAGES_INCLUDED', static function () use ($addon, $sa
     $page = $addon->getProperty('page');
     if (is_array($page) && isset($page['title'])) {
         $marks = [];
-        if ($addon->getConfig('frontend_active', false)) {
+        if ($addon->getConfig('frontend_active', false) && Upkeep::isModuleActive()) {
             $marks[] = '<span class="upkeep-nav-indicator" title="' . rex_escape(rex_i18n::rawMsg('upkeep_indicator_frontend')) . '">F</span>';
         }
-        if ($addon->getConfig('backend_active', false)) {
+        if ($addon->getConfig('backend_active', false) && Upkeep::isModuleActive()) {
             $marks[] = '<span class="upkeep-nav-indicator" title="' . rex_escape(rex_i18n::rawMsg('upkeep_indicator_backend')) . '">B</span>';
         }
         if ($marks) {
@@ -153,7 +153,7 @@ if (rex::isBackend()) {
 }
 
 // Hinweis für Admins, die als Redakteur angemeldet sind, während das Backend gesperrt ist (einmal pro Sitzung)
-if (rex::isBackend() && $addon->getConfig('backend_active', false)) {
+if (rex::isBackend() && $addon->getConfig('backend_active', false) && Upkeep::isModuleActive()) {
     rex_extension::register('OUTPUT_FILTER', static function (rex_extension_point $ep) {
         $impersonator = rex::getImpersonator();
         $user = rex::getUser();

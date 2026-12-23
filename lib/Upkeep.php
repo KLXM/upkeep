@@ -173,6 +173,9 @@ class Upkeep
      */
     public static function hasFrontendPassword(): bool
     {
+        if (is_string(self::currentDomainBlock('password'))) {
+            return self::frontendPasswordHash() !== '';
+        }
         return (string) self::getConfig('frontend_password_hash', '') !== ''
             || (string) self::getConfig('frontend_password', '') !== '';
     }
@@ -256,6 +259,10 @@ class Upkeep
      */
     private static function verifyFrontendPassword(string $input): bool
     {
+        $domainHash = self::currentDomainBlock('password');
+        if (is_string($domainHash)) {
+            return '' !== $domainHash && password_verify($input, $domainHash);
+        }
         $hash = (string) self::getConfig('frontend_password_hash', '');
         if ($hash !== '') {
             if (!password_verify($input, $hash)) {
@@ -281,7 +288,7 @@ class Upkeep
      */
     private static function passwordSessionToken(): string
     {
-        $hash = (string) self::getConfig('frontend_password_hash', '');
+        $hash = self::frontendPasswordHash();
         if ($hash === '') {
             $hash = 'legacy:' . (string) self::getConfig('frontend_password', '');
         }
@@ -468,12 +475,21 @@ class Upkeep
         return rex::getUser() instanceof rex_user;
     }
 
+    /** Ist die Wartung als Funktion eingeschaltet (Einstellungen > Allgemein > Funktionen)? */
+    public static function isModuleActive(): bool
+    {
+        return (bool) self::getConfig('maintenance_active', 1);
+    }
+
     /**
      * Prüft, ob Frontend-Zugriff erlaubt ist oder gesperrt werden soll
      */
     public static function checkFrontend(): void
     {
         try {
+            if (!self::isModuleActive()) {
+                return;
+            }
             self::applySchedule();
             if (!self::getConfig('frontend_active', false)) {
                 return;
@@ -587,24 +603,48 @@ class Upkeep
         return false;
     }
 
-    /** Felder der Wartungsseite, die je Domain abweichen dürfen */
+    /** Felder der Gestaltung, die je Domain abweichen dürfen */
     public const PAGE_DESIGN_KEYS = ['page_logo', 'page_primary_color', 'page_bg_color', 'page_bg_image', 'page_contact'];
 
+    /** Bereiche, die eine Domain abweichend von allen Domains einstellen kann */
+    public const DOMAIN_BLOCKS = ['texts', 'design', 'http', 'password'];
+
     /**
-     * Abweichende Gestaltung je YRewrite-Domain, nach Domain-ID (bleibt beim Umbenennen erhalten).
+     * Abweichende Einstellungen je YRewrite-Domain, nach Domain-ID (bleibt beim Umbenennen erhalten).
+     * Je Domain: 'own' (Liste der eigenen Bereiche) und deren Werte: 'texts' (Sprache => title/message),
+     * 'design' (PAGE_DESIGN_KEYS), 'http' (http_status_code, retry_after, silent_mode), 'password_hash'.
      *
-     * @return array<int, array<string, string>>
+     * @return array<int, array<string, mixed>>
      */
-    public static function domainDesigns(): array
+    public static function domainSettings(): array
     {
-        $raw = json_decode((string) self::getConfig('domain_design', '{}'), true);
-        $designs = [];
+        $raw = json_decode((string) self::getConfig('maintenance_domains', '{}'), true);
+        $result = [];
         foreach (is_array($raw) ? $raw : [] as $id => $values) {
             if ((int) $id > 0 && is_array($values)) {
-                $designs[(int) $id] = array_filter(array_intersect_key(array_map('strval', $values), array_flip(self::PAGE_DESIGN_KEYS)), static fn (string $v) => '' !== trim($v));
+                $values['own'] = array_values(array_intersect(self::DOMAIN_BLOCKS, (array) ($values['own'] ?? [])));
+                $result[(int) $id] = $values;
             }
         }
-        return array_filter($designs);
+        return $result;
+    }
+
+    /**
+     * Eigener Bereich der aktuellen Domain, falls sie ihn abweichend eingestellt hat, sonst null.
+     *
+     * @return array<string, mixed>|string|null
+     */
+    private static function currentDomainBlock(string $block): array|string|null
+    {
+        static $id = null;
+        if (null === $id) {
+            $id = rex_addon::get('yrewrite')->isAvailable() ? (int) rex_yrewrite::getCurrentDomain()?->getId() : 0;
+        }
+        $settings = self::domainSettings()[$id] ?? null;
+        if (null === $settings || !in_array($block, $settings['own'], true)) {
+            return null;
+        }
+        return 'password' === $block ? (string) ($settings['password_hash'] ?? '') : (array) ($settings[$block] ?? []);
     }
 
     /**
@@ -618,11 +658,57 @@ class Upkeep
         foreach (self::PAGE_DESIGN_KEYS as $key) {
             $design[$key] = (string) self::getConfig($key, '');
         }
-        if (rex_addon::get('yrewrite')->isAvailable()) {
-            $id = (int) rex_yrewrite::getCurrentDomain()?->getId();
-            $design = array_merge($design, self::domainDesigns()[$id] ?? []);
+        $own = self::currentDomainBlock('design');
+        foreach (is_array($own) ? $own : [] as $key => $value) {
+            if (in_array($key, self::PAGE_DESIGN_KEYS, true) && '' !== trim((string) $value)) {
+                $design[$key] = (string) $value;
+            }
         }
         return $design;
+    }
+
+    /**
+     * Texte der aktuellen Domain je Sprache (nur gefüllte Felder), z. B. ['de' => ['title' => …, 'message' => …]].
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function domainTexts(): array
+    {
+        $own = self::currentDomainBlock('texts');
+        return is_array($own) ? array_filter(array_map(static fn ($t) => array_filter(array_map('strval', (array) $t), static fn (string $v) => '' !== trim($v)), $own)) : [];
+    }
+
+    /**
+     * Antwort an Suchmaschinen für die aktuelle Domain.
+     *
+     * @return array{code: int, retry_after: int, silent: bool}
+     */
+    public static function httpSettings(): array
+    {
+        $http = [
+            'code' => (int) self::getConfig('http_status_code', 503),
+            'retry_after' => (int) self::getConfig('retry_after', 0),
+            'silent' => (bool) self::getConfig('silent_mode', false),
+        ];
+        $own = self::currentDomainBlock('http');
+        if (is_array($own)) {
+            $http = [
+                'code' => (int) ($own['http_status_code'] ?? $http['code']),
+                'retry_after' => (int) ($own['retry_after'] ?? $http['retry_after']),
+                'silent' => (bool) ($own['silent_mode'] ?? $http['silent']),
+            ];
+        }
+        if ($http['code'] < 200 || $http['code'] > 599) {
+            $http['code'] = 503;
+        }
+        return $http;
+    }
+
+    /** Passwort-Hash der Wartungsseite: eigenes Passwort der aktuellen Domain, sonst das gemeinsame */
+    private static function frontendPasswordHash(): string
+    {
+        $own = self::currentDomainBlock('password');
+        return is_string($own) ? $own : (string) self::getConfig('frontend_password_hash', '');
     }
 
     /** @return list<int> IDs der Artikel, die während der Wartung erreichbar bleiben */
@@ -703,17 +789,15 @@ class Upkeep
 
     private static function sendMaintenancePage(bool $preview = false): never
     {
-        $httpStatusCode = (int) self::getConfig('http_status_code', rex_response::HTTP_SERVICE_UNAVAILABLE);
-        if ($httpStatusCode < 200 || $httpStatusCode > 599 || $preview) {
-            $httpStatusCode = $preview ? 200 : 503;
-        }
+        $http = self::httpSettings();
+        $httpStatusCode = $preview ? 200 : $http['code'];
 
         rex_response::cleanOutputBuffers();
         if (!headers_sent()) {
             http_response_code($httpStatusCode);
             // Geplantes Ende: Suchmaschinen und Clients genau bis dahin vertrösten
             $end = self::getSchedule()['end'];
-            $retryAfter = $end > time() ? $end - time() : (int) self::getConfig('retry_after', 0);
+            $retryAfter = $end > time() ? $end - time() : $http['retry_after'];
             if ($retryAfter > 0 && !$preview) {
                 header('Retry-After: ' . $retryAfter);
             }
@@ -724,7 +808,7 @@ class Upkeep
             header('Content-Type: text/html; charset=utf-8');
         }
 
-        if ((bool) self::getConfig('silent_mode', false) && !$preview) {
+        if ($http['silent'] && !$preview) {
             exit;
         }
 
@@ -757,6 +841,9 @@ class Upkeep
      */
     public static function checkBackend(): void
     {
+        if (!self::isModuleActive()) {
+            return;
+        }
         self::applySchedule();
         if (!self::getConfig('backend_active', false)) {
             return;
@@ -809,6 +896,9 @@ class Upkeep
      */
     public static function getBackendNotice(): ?array
     {
+        if (!self::isModuleActive()) {
+            return null;
+        }
         $schedule = self::getSchedule('backend');
         $format = static fn (int $ts): string => date('d.m.Y H:i', $ts);
         $message = trim((string) self::getConfig('backend_message', ''));

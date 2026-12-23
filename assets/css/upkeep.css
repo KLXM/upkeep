@@ -574,9 +574,23 @@ details.upk-group[open] > summary { border-bottom: 1px solid var(--upk-sep); }
 .upk-color .form-control { padding-left: 38px; }
 .upk-color-swatch { position: absolute; left: 7px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, .2); pointer-events: none; }
 
-/* Wartung > Domains: Gestaltung je Domain */
-.upk-domain-design { margin: 10px 0 0; }
-.upk-domain-design > summary { cursor: pointer; padding: 10px 14px; border: 1px solid var(--upk-border); border-radius: var(--upk-radius); background: var(--upk-bg); color: var(--upk-text); list-style-position: inside; }
-.upk-domain-design > summary small { color: var(--upk-muted); margin-left: 6px; }
-.upk-domain-design[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.upk-domain-design > .upk-group { margin: 0; border-top-left-radius: 0; border-top-right-radius: 0; border-top: 0; }
+/* Wartung > Domains: Karte je Domain, Bereiche mit Schalter „Eigene Einstellungen“ */
+.upk-domain-card { margin: 0 0 10px; }
+.upk-domain-card > summary { cursor: pointer; display: flex; gap: 8px; align-items: center; padding: 10px 14px; border: 1px solid var(--upk-border); border-radius: var(--upk-radius); background: var(--upk-bg); color: var(--upk-text); list-style: none; }
+.upk-domain-card > summary::-webkit-details-marker { display: none; }
+.upk-domain-card > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--upk-muted); border-bottom: 2px solid var(--upk-muted); transform: rotate(45deg); margin-top: -4px; }
+.upk-domain-card[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.upk-domain-card > summary small { color: var(--upk-muted); }
+.upk-domain-card[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.upk-domain-card > .upk-group { margin: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.upk-dblock + .upk-dblock { border-top: 1px solid var(--upk-border); }
+.upk-dblock-head .upk-row-control { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.upk-dblock-label { font-size: 12px; color: var(--upk-muted); }
+.upk-dblock-body { padding: 0 0 6px 18px; border-left: 3px solid var(--upk-border); margin: 0 14px 10px; }
+.upk-dblock:not(:has(.upk-dblock-head input[type="checkbox"]:checked)) .upk-dblock-body,
+.upk-dblock:not(:has(.upk-dblock-head input[type="checkbox"]:checked)) .upk-dblock-on,
+.upk-dblock:has(.upk-dblock-head input[type="checkbox"]:checked) .upk-dblock-off { display: none; }
+.upk-group-note--top { margin: -2px 4px 10px; }
+
+/* Wartung > Wartungsseite: Werkzeuge über dem Formular */
+.upk-page-tools { display: flex; justify-content: flex-end; margin: 0 0 10px; }

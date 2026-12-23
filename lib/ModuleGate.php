@@ -14,6 +14,11 @@ final class ModuleGate
 {
     /** Seite (ohne „upkeep/“) => [Schalter, Standardwert, Abschnitt in den Einstellungen] */
     public const PAGES = [
+        'maintenance/status' => ['maintenance_active', 1, 'general'],
+        'maintenance/domains' => ['maintenance_active', 1, 'general'],
+        'maintenance/schedule' => ['maintenance_active', 1, 'general'],
+        'maintenance/page' => ['maintenance_active', 1, 'general'],
+        'maintenance/access' => ['maintenance_active', 1, 'general'],
         'maintenance/redirects' => ['domain_mapping_active', 0, 'redirects'],
         'protection/forms' => ['form_protection_active', 0, 'forms'],
         'protection/mail' => ['mail_security_active', 0, 'mail'],

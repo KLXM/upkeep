@@ -39,6 +39,11 @@ class rex_upkeep_mode_command extends rex_console_command
         $target = $input->getArgument('target');
         $state = (string) $input->getArgument('state');
 
+        if ('status' !== $target && !Upkeep::isModuleActive()) {
+            $io->error('Die Wartung ist in den Einstellungen von upkeep ausgeschaltet (Allgemein > Funktionen).');
+            return Command::FAILURE;
+        }
+
         if ('status' === $target) {
             return $this->showStatus($io);
         }

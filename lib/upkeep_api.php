@@ -61,8 +61,14 @@ class rex_api_upkeep extends rex_api_function
             $this->sendJsonResponse(['success' => false, 'error' => 'Method not allowed, use POST'], 405, ['Allow' => 'POST']);
         }
 
+        // Wartung als Funktion ausgeschaltet: nur Status, keine Änderungen
+        if ('status' !== $action && !Upkeep::isModuleActive()) {
+            $this->sendJsonResponse(['success' => false, 'error' => 'Maintenance is disabled in the upkeep settings'], 409);
+        }
+
         switch ($action) {
             case 'status':
+                $result['maintenance_enabled'] = Upkeep::isModuleActive();
                 $result['frontend_active'] = (bool) $addon->getConfig('frontend_active', false);
                 $result['backend_active'] = (bool) $addon->getConfig('backend_active', false);
                 $result['all_domains_locked'] = (bool) $addon->getConfig('all_domains_locked', false);
