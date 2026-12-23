@@ -36,7 +36,7 @@ Das Update übernimmt alle Einstellungen, Tabellen und Daten automatisch. Was si
 | Was | Verhalten in 3.0 |
 |---|---|
 | Passwort der Wartungsseite | wird nur noch als Hash gespeichert; das bisherige Passwort gilt weiter |
-| Umgehungs-Link | braucht jetzt einen geheimen Wert: `?access=<geheim>`. Alte Links wie `?access=1` funktionieren nicht mehr. Den neuen Link finden Sie unter Einstellungen > Wartung. |
+| Umgehungs-Link | braucht jetzt einen geheimen Wert: `?access=<geheim>`. Alte Links wie `?access=1` funktionieren nicht mehr. Den neuen Link finden Sie unter Wartung > Zugang. |
 | Rechte | `upkeep[frontend]` wird zu `upkeep[maintenance]`, `upkeep[security]` zu `upkeep[ips]`, `upkeep[forms]`, `upkeep[advisor]` und `upkeep[reporting]`. Bestehende Rollen werden angepasst. |
 | Menü-Schalter `*_enabled` | entfallen. Je Funktion gibt es einen Schalter unter Einstellungen > Allgemein; ausgeschaltet heißt jetzt wirklich aus. |
 | Captcha auf dem Sperrbildschirm | ersetzt durch ALTCHA (ohne Cookies, ohne Fremddienst). `ips_captcha_trust_duration` wird zu `ips_unlock_hours`. |
@@ -77,7 +77,7 @@ Alle Einstellungen liegen an einer Stelle (Upkeep > Einstellungen, nur Admins) �
 - **Zeitplan:** Unter Wartung lässt sich ein Beginn und/oder ein Ende festlegen. Die Website geht dann von selbst in Wartung bzw. wieder online. Die Wartungsseite zeigt das geplante Ende („Voraussichtlich wieder erreichbar“), lädt danach selbst neu und meldet es Suchmaschinen als `Retry-After`.
 - **Backend:** Nur Admins können sich anmelden. Admins, die als Redakteur angemeldet sind, sehen einen Hinweis.
 - **Domains:** Mit YRewrite gilt die Wartung für alle Domains oder nur für ausgewählte.
-- Die Wartungsseite ist mehrsprachig; Texte je Sprache pflegen Sie unter Einstellungen > Wartung.
+- Die Wartungsseite ist mehrsprachig; Texte je Sprache pflegen Sie unter Wartung > Wartungsseite.
 - Das Passwort lässt nur fünf Fehlversuche je IP (bei IPv6 je /64-Netz) in 15 Minuten zu und wird nur per POST angenommen. Nach 50 Fehlversuchen insgesamt in 15 Minuten nimmt die Seite vorübergehend gar kein Passwort an.
 - Freigegebene IP-Adressen der Wartung umgehen auch die Prüfungen des IPS (sie gelten wie die Positivliste). Tragen Sie dort nur Adressen ein, denen Sie voll vertrauen.
 

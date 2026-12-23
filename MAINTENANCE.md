@@ -2,7 +2,7 @@
 
 Mit der Wartung sperren Sie die Website, das Backend oder einzelne Domains vorübergehend. Besucher sehen eine Wartungsseite, Sie und freigegebene Personen arbeiten weiter.
 
-Zu finden unter Upkeep > Wartung (Reiter Status, Domains, Weiterleitungen) und Upkeep > Einstellungen > Wartung. Auf der Übersicht schalten Sie die Wartung mit dem Recht `upkeep[maintenance]` direkt ein und aus.
+Alles zur Wartung finden Sie unter Upkeep > Wartung: Status, Domains, Zeitplan, Wartungsseite, Zugang und Weiterleitungen. Unter Einstellungen > Allgemein > Funktionen lässt sich die Wartung ganz ausschalten; dann verschwindet der Reiter und es wird nichts gesperrt. Bei mehreren YRewrite-Domains stellt jede Domain unter Wartung > Domains bei Bedarf eigene Texte, Gestaltung, Antwort an Suchmaschinen und ein eigenes Passwort ein. Auf der Übersicht schalten Sie die Wartung mit dem Recht `upkeep[maintenance]` direkt ein und aus.
 
 ## Website (Frontend)
 
@@ -12,7 +12,7 @@ Ist die Wartung eingeschaltet, sehen Besucher die Wartungsseite mit HTTP 503 und
 
 Zugang behalten:
 
-- **Angemeldete Backend-Benutzer** (abschaltbar unter Einstellungen > Wartung > Zugang)
+- **Angemeldete Backend-Benutzer** (abschaltbar unter Wartung > Zugang)
 - **Freigegebene IP-Adressen und Netze** (eine pro Zeile oder durch Komma getrennt, CIDR erlaubt). Achtung: Diese Adressen umgehen auch die Prüfungen des IPS – tragen Sie nur Adressen ein, denen Sie voll vertrauen.
 - **Besucher mit dem Passwort** der Wartungsseite
 - **Aufrufe mit dem geheimen Umgehungs-Link**
@@ -26,11 +26,11 @@ Die IP-Adresse stammt aus `REMOTE_ADDR`. Hinter Load-Balancer, CDN oder Reverse-
 
 ### Passwort
 
-Das Passwort setzen Sie unter Einstellungen > Wartung > Zugang. Es wird nur als Hash gespeichert und nie wieder angezeigt; ein leeres Feld lässt das bisherige Passwort unverändert. Die Wartungsseite nimmt das Passwort ausschließlich per POST an. Nach fünf Fehlversuchen je IP ist die Eingabe für 15 Minuten gesperrt.
+Das Passwort setzen Sie unter Wartung > Zugang (eigenes Passwort je Domain unter Wartung > Domains). Es wird nur als Hash gespeichert und nie wieder angezeigt; ein leeres Feld lässt das bisherige Passwort unverändert. Die Wartungsseite nimmt das Passwort ausschließlich per POST an. Nach fünf Fehlversuchen je IP ist die Eingabe für 15 Minuten gesperrt.
 
 ### Umgehungs-Link
 
-Unter Einstellungen > Wartung > Umgehung schalten Sie den Link ein. Er hat die Form:
+Unter Wartung > Zugang > Umgehungs-Link schalten Sie den Link ein; dort steht auch der Link für jede Domain. Er hat die Form:
 
 ```text
 https://example.org/?<bypass_param_key>=<bypass_secret>
@@ -40,7 +40,7 @@ Der Parametername (Standard `access`) ist frei wählbar, der Wert ist ein geheim
 
 ### Wartungsseite
 
-Statuscode (503 oder 403) und `Retry-After` stellen Sie unter Einstellungen > Wartung > HTTP ein. Titel, Text und Beschriftungen pflegen Sie je Sprache unter „Texte“; Besucher wechseln die Sprache auf der Wartungsseite. Das Aussehen steuern die Fragmente `fragments/upkeep/frontend.php` (Frontend) und `backend.php` (Backend). Wie bei jedem REDAXO-Fragment überschreiben Sie diese in einem eigenen AddOn oder Projekt-AddOn mit gleichem Pfad, ohne das AddOn zu ändern.
+Statuscode (503 oder 403) und `Retry-After` stellen Sie unter Wartung > Wartungsseite > Antwort an Suchmaschinen ein. Titel, Text und Beschriftungen pflegen Sie dort je Sprache unter „Texte der Wartungsseite“, Logo, Farben, Hintergrund und Kontakt unter „Gestaltung“; Besucher wechseln die Sprache auf der Wartungsseite. Das Aussehen steuern die Fragmente `fragments/upkeep/frontend.php` (Frontend) und `backend.php` (Backend). Wie bei jedem REDAXO-Fragment überschreiben Sie diese in einem eigenen AddOn oder Projekt-AddOn mit gleichem Pfad, ohne das AddOn zu ändern.
 
 ## Backend
 
