@@ -24,6 +24,8 @@ page:
             subpages:
                 status: {title: 'translate:upkeep_nav_maintenance_status', icon: 'rex-icon fa fa-toggle-on', perm: 'upkeep[maintenance]'}
                 domains: {title: 'translate:upkeep_nav_maintenance_domains', icon: 'rex-icon fa fa-sitemap', perm: 'upkeep[domains]'}
+                schedule: {title: 'translate:upkeep_nav_maintenance_schedule', icon: 'rex-icon fa fa-clock-o', perm: 'upkeep[maintenance]'}
+                access: {title: 'translate:upkeep_nav_maintenance_access', icon: 'rex-icon fa fa-key', perm: 'upkeep[maintenance]'}
                 redirects: {title: 'translate:upkeep_nav_maintenance_redirects', icon: 'rex-icon fa fa-share', perm: 'upkeep[domain_mapping]'}
         protection:
             title: 'translate:upkeep_nav_protection'

@@ -77,21 +77,54 @@ class Upkeep
      */
     public static function isDomainInMaintenance(): bool
     {
-        if (!rex_addon::get('yrewrite')->isAvailable()) {
+        $locked = self::lockedDomains();
+        if (null === $locked) {
             return true;
         }
 
         $currentDomain = rex_yrewrite::getCurrentDomain()?->getName();
-        if (!$currentDomain) {
+        if (!$currentDomain || !in_array($currentDomain, self::maintenanceDomains(), true)) {
             return true;
         }
 
-        if ((bool) self::getConfig('all_domains_locked', false)) {
-            return true;
-        }
+        return in_array($currentDomain, $locked, true);
+    }
 
-        $domainStatus = (array) self::getConfig('domain_status', []);
-        return !empty($domainStatus[$currentDomain]);
+    /**
+     * Namen der YRewrite-Domains, die einzeln gesperrt werden können (ohne „default“).
+     *
+     * @return list<string>
+     */
+    public static function maintenanceDomains(): array
+    {
+        if (!rex_addon::get('yrewrite')->isAvailable()) {
+            return [];
+        }
+        $names = [];
+        foreach (rex_yrewrite::getDomains() as $domain) {
+            if ('default' !== $domain->getName()) {
+                $names[] = $domain->getName();
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * Welche Domains die Website-Wartung sperrt: null = alle Domains, sonst die ausgewählten.
+     * Alle gelten, wenn „alle Domains“ gewählt ist, es höchstens eine Domain gibt oder keine
+     * (noch vorhandene) Domain ausgewählt ist – eine eingeschaltete Wartung sperrt also nie nichts.
+     *
+     * @return list<string>|null
+     */
+    public static function lockedDomains(): ?array
+    {
+        $domains = self::maintenanceDomains();
+        if (count($domains) <= 1 || (bool) self::getConfig('all_domains_locked', false)) {
+            return null;
+        }
+        $status = (array) self::getConfig('domain_status', []);
+        $locked = array_values(array_filter($domains, static fn (string $name): bool => !empty($status[$name])));
+        return [] === $locked || count($locked) === count($domains) ? null : $locked;
     }
 
     /**

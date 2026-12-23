@@ -76,7 +76,7 @@ Alle Einstellungen liegen an einer Stelle (Upkeep > Einstellungen, nur Admins) �
 - **Website (Frontend):** Besucher sehen die Wartungsseite (HTTP 503 mit `Retry-After`, wählbar 403). Zugang behalten: angemeldete Backend-Benutzer (abschaltbar), freigegebene IP-Adressen und Netze, Besucher mit dem Passwort, Aufrufe mit dem geheimen Umgehungs-Link.
 - **Zeitplan:** Unter Wartung lässt sich ein Beginn und/oder ein Ende festlegen. Die Website geht dann von selbst in Wartung bzw. wieder online. Die Wartungsseite zeigt das geplante Ende („Voraussichtlich wieder erreichbar“), lädt danach selbst neu und meldet es Suchmaschinen als `Retry-After`.
 - **Backend:** Nur Admins können sich anmelden. Admins, die als Redakteur angemeldet sind, sehen einen Hinweis.
-- **Domains:** Mit YRewrite einzelne Domains oder alle sperren.
+- **Domains:** Mit YRewrite gilt die Wartung für alle Domains oder nur für ausgewählte.
 - Die Wartungsseite ist mehrsprachig; Texte je Sprache pflegen Sie unter Einstellungen > Wartung.
 - Das Passwort lässt nur fünf Fehlversuche je IP (bei IPv6 je /64-Netz) in 15 Minuten zu und wird nur per POST angenommen. Nach 50 Fehlversuchen insgesamt in 15 Minuten nimmt die Seite vorübergehend gar kein Passwort an.
 - Freigegebene IP-Adressen der Wartung umgehen auch die Prüfungen des IPS (sie gelten wie die Positivliste). Tragen Sie dort nur Adressen ein, denen Sie voll vertrauen.

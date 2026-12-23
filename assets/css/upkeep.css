@@ -548,3 +548,13 @@ details.upk-group[open] > summary { border-bottom: 1px solid var(--upk-sep); }
 .upk-csp-pages { margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .upk-csp-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
 .upk-csp-buttons .upk-inline-form { display: inline-block; }
+
+/* Wartung: Domain-Auswahl */
+.upk-domain-scope { border: 0; margin: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.upk-domain-scope label { font-weight: normal; margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.upk-domain-scope-option span { display: flex; flex-direction: column; }
+.upk-domain-scope-option small { color: var(--upk-muted); font-size: 12px; }
+.upk-domain-list { display: flex; flex-direction: column; gap: 4px; padding-left: 24px; }
+.upk-domain-scope:has(input[name="domain_scope"][value="all"]:checked) .upk-domain-list { display: none; }
+.upk-sidebar a > span:not(.upk-state) { display: flex; flex-direction: column; min-width: 0; }
+.upk-sidebar a small { font-size: 11px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

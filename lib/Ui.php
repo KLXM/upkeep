@@ -205,4 +205,80 @@ final class Ui
     {
         return $timestamp > 0 ? \rex_formatter::intlDateTime($timestamp, [\IntlDateFormatter::MEDIUM, \IntlDateFormatter::SHORT]) : '–';
     }
+
+    /**
+     * Wartungsbereich: Seitenleiste (Status, Domains, Weiterleitungen) mit Zustand je Eintrag, daneben der Inhalt.
+     */
+    public static function maintenanceLayout(string $content): string
+    {
+        $visible = (array) \rex::getProperty('upkeep_maintenance_nav', []);
+        $current = (string) \rex_be_controller::getCurrentPagePart(3);
+        $addon = rex_addon::get('upkeep');
+        $schedule = Upkeep::getSchedule();
+        $ips = array_filter(array_map('trim', preg_split('/[\r\n,]+/', (string) $addon->getConfig('allowed_ips', '')) ?: []));
+        $access = count($ips) + (int) Upkeep::hasFrontendPassword() + (int) (bool) $addon->getConfig('bypass_logged_in', true) + (int) (bool) $addon->getConfig('allow_bypass_param', false);
+        // Schlüssel => [Icon, Farbe, Zustand (null = kein Punkt), Kurztext]
+        $items = [
+            'status' => ['fa-power-off', 'red', (bool) $addon->getConfig('frontend_active', false) || (bool) $addon->getConfig('backend_active', false), self::maintenanceStateText()],
+            'domains' => ['fa-sitemap', 'blue', null, self::domainScopeText()],
+            'schedule' => ['fa-clock-o', 'teal', $schedule['start'] > 0 || $schedule['end'] > 0, $schedule['start'] > 0
+                ? \rex_i18n::rawMsg('upkeep_maint_nav_schedule_from', date('d.m. H:i', $schedule['start']))
+                : ($schedule['end'] > 0 ? \rex_i18n::rawMsg('upkeep_maint_nav_schedule_until', date('d.m. H:i', $schedule['end'])) : \rex_i18n::rawMsg('upkeep_maint_nav_schedule_none'))],
+            'access' => ['fa-key', 'green', null, \rex_i18n::rawMsg('upkeep_maint_nav_access_count', (string) $access)],
+            '-' => null,
+            'redirects' => ['fa-share', 'indigo', (bool) $addon->getConfig('domain_mapping_active', false), ''],
+        ];
+        $nav = '';
+        foreach ($items as $key => $item) {
+            if (null === $item) {
+                $nav .= '' !== $nav ? '<div class="upk-sidebar-sep"></div>' : '';
+                continue;
+            }
+            [$icon, $color, $on, $text] = $item;
+            if (!in_array($key, $visible, true)) {
+                continue;
+            }
+            $state = null === $on ? '' : '<span class="upk-state' . ($on ? ' upk-state--on' : '') . '" aria-hidden="true"></span>';
+            $nav .= '<a href="' . \rex_url::backendPage('upkeep/maintenance/' . $key) . '"' . ($key === $current ? ' class="active" aria-current="page"' : '') . '>'
+                . self::icon($icon, $color) . '<span>' . rex_escape(\rex_i18n::rawMsg('upkeep_nav_maintenance_' . $key))
+                . ('' !== $text ? '<small>' . rex_escape($text) . '</small>' : '') . '</span>' . $state . '</a>';
+        }
+        $nav = (string) preg_replace('~<div class="upk-sidebar-sep"></div>$~', '', $nav);
+        if ('' === $nav) {
+            return $content;
+        }
+        return '<div class="upk-settings"><nav class="upk-sidebar" aria-label="' . rex_escape(\rex_i18n::rawMsg('upkeep_nav_maintenance')) . '">' . $nav . '</nav>'
+            . '<div class="upk-settings-main">' . $content . '</div></div>';
+    }
+
+    /** Kopf eines Wartungsabschnitts (wie bei den Einstellungen): Icon, Titel, Beschreibung */
+    public static function maintenanceHead(string $key): string
+    {
+        $icons = ['status' => ['fa-power-off', 'red'], 'domains' => ['fa-sitemap', 'blue'], 'schedule' => ['fa-clock-o', 'teal'], 'access' => ['fa-key', 'green']];
+        [$icon, $color] = $icons[$key] ?? ['fa-wrench', 'gray'];
+        return '<div class="upk-settings-head">' . self::icon($icon, $color)
+            . '<div><h2>' . rex_escape(\rex_i18n::rawMsg('upkeep_nav_maintenance_' . $key)) . '</h2><p>' . rex_escape(\rex_i18n::rawMsg('upkeep_maint_' . $key . '_desc')) . '</p></div></div>';
+    }
+
+    /** Kurztext für die Seitenleiste: „Website gesperrt“, „Backend gesperrt“, „Website und Backend gesperrt“ oder „Alles offen“ */
+    public static function maintenanceStateText(): string
+    {
+        $addon = rex_addon::get('upkeep');
+        $f = (bool) $addon->getConfig('frontend_active', false);
+        $b = (bool) $addon->getConfig('backend_active', false);
+        return \rex_i18n::rawMsg('upkeep_maint_nav_state_' . ($f ? ($b ? 'both' : 'frontend') : ($b ? 'backend' : 'none')));
+    }
+
+    /** Kurzbeschreibung, für welche Domains die Website-Wartung gilt, z. B. „alle 3 Domains“ oder „2 von 3 Domains“ */
+    public static function domainScopeText(): string
+    {
+        $domains = Upkeep::maintenanceDomains();
+        if (count($domains) <= 1) {
+            return 1 === count($domains) ? $domains[0] : '';
+        }
+        $locked = Upkeep::lockedDomains();
+        return null === $locked
+            ? \rex_i18n::rawMsg('upkeep_maint_domains_scope_all', (string) count($domains))
+            : \rex_i18n::rawMsg('upkeep_maint_domains_scope_some', (string) count($locked), (string) count($domains));
+    }
 }

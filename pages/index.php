@@ -17,4 +17,12 @@ if (null !== $disabledSection) {
     return;
 }
 
+// Wartung: Seitenleiste wie bei den Einstellungen, mit Zustand je Eintrag
+if ('maintenance' === rex_be_controller::getCurrentPagePart(2)) {
+    ob_start();
+    rex_be_controller::includeCurrentPageSubPath();
+    echo KLXM\Upkeep\Ui::maintenanceLayout((string) ob_get_clean());
+    return;
+}
+
 rex_be_controller::includeCurrentPageSubPath();

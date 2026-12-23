@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.8.0-beta3 (unveröffentlicht)
+
+### Behoben
+- Wartung: **Die Website-Wartung sperrt mit YRewrite jetzt immer.** Bisher blieb die Website erreichbar, wenn die Wartung eingeschaltet, aber weder „Alle Domains sperren“ noch eine einzelne Domain gewählt war (#95). Jetzt gilt: Ohne Auswahl, bei nur einer Domain oder wenn alle gewählt sind, gilt die Wartung für alle Domains.
+
+### Geändert
+- Wartung: **Seitenleiste wie bei den Einstellungen** mit den Abschnitten *Status*, *Domains*, *Zeitplan*, *Zugang* und *Weiterleitungen*. Jeder Eintrag zeigt seinen Stand, z. B. „Website gesperrt“, „alle 2 Domains“ oder „ab 24.12. 22:00“.
+- Wartung > Domains: Auswahl **„Alle Domains“ (Standard)** oder **„Nur ausgewählte Domains“** mit Häkchen. Bei nur einer Domain gibt es nichts auszuwählen, die Seite sagt das. Wer „Nur ausgewählte“ ohne Häkchen speichert, bekommt einen Hinweis; es gelten dann alle Domains.
+- Wartung > Status: Bei mehreren Domains steht am Schalter *Website*, wofür er gilt („Gilt für: alle 2 Domains“).
+- Zeitplan und Zugang (bisher unten auf der Status-Seite) sind eigene Abschnitte.
+
+### Update
+- War die Website-Wartung eingeschaltet, aber wegen fehlender Domain-Auswahl wirkungslos, schaltet das Update sie aus. Die Website bleibt damit so erreichbar wie vorher, statt nach dem Update unerwartet gesperrt zu sein. Ein Eintrag im System-Log nennt den Grund.
+
+### Rückwärtskompatibel
+Ja. Einstellungen (`all_domains_locked`, `domain_status`), API und Konsole bleiben unverändert. Die Adresse `upkeep/maintenance/domains` gilt weiter.
+
 ## 3.8.0-beta2 (2026-12-09)
 
 ### Behoben

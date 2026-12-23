@@ -126,6 +126,12 @@ if (rex::isBackend()) {
             }
             if (!$visible) {
                 $sub->setHidden(true);
+            } elseif ('maintenance' === $key) {
+                // Wartung: Unterseiten stehen in der Seitenleiste (pages/index.php), nicht in der Leiste darüber
+                rex::setProperty('upkeep_maintenance_nav', array_keys($visible));
+                foreach ($sub->getSubpages() as $page) {
+                    $page->setHidden(true);
+                }
             }
         }
     });
