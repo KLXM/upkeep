@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.8.0 (2026-12-24)
+
+Fasst 3.8.0-beta1 bis 3.8.0-beta3 zusammen.
+
+### Neu
+- **Wartung je Domain** (YRewrite): Auswahl „Alle Domains“ (Standard) oder einzelne Domains. Je Domain lassen sich Texte, Gestaltung, Antwort an Suchmaschinen und Passwort abweichend einstellen.
+- **Wartungsseite:** Vorschau aus dem Backend, Countdown bis zum geplanten Ende, Logo, Farben, Hintergrundbild und Kontakt für Besucher.
+- **Erreichbare Seiten:** Artikel wie Impressum und Datenschutz bleiben während der Wartung erreichbar und werden auf der Wartungsseite verlinkt. Dazu kommen freie Pfade wie `/media/`.
+- **Backend-Wartung:** Zeitplan, eigener Text der Sperrseite und ein roter, schließbarer Hinweisbalken für alle Benutzer.
+- **Hinweis für Freigeschaltete:** Wer trotz Wartung auf die Website kommt, sieht einen schließbaren Hinweis.
+- **Umgehungs-Link je Domain** mit Kopier-Knopf.
+- **Konsole:** `upkeep:mode status`, `upkeep:mode domains all|a.de,b.de`, `--from`/`--until` auch fürs Backend. `off` verwirft auch einen geplanten Beginn.
+- **CSP:** Hinweis zu `'strict-dynamic'`, Doku zu `Csp::allow()` und Consent Kit.
+
+### Geändert
+- **Alles zur Wartung im Reiter Wartung**, jetzt direkt vor *Einstellungen*: Status, Domains, Zeitplan, Wartungsseite, Zugang. Unter *Einstellungen* gibt es keinen Abschnitt „Wartung“ mehr.
+- **Wartung als Funktion abschaltbar** (Einstellungen > Allgemein > Funktionen). Ist sie aus, ist der Reiter weg und nichts wird gesperrt.
+- Schutz (IPS): Deutlicher Hinweis auf allen Schutz-Seiten, wenn der Schutz aus ist oder nur beobachtet.
+- **2factor_auth wird nicht unterstützt** (`conflicts`). Für eine sichere Anmeldung die Passkeys des REDAXO-Kerns verwenden.
+
+### Behoben
+- **Website-Wartung mit YRewrite sperrte nichts**, solange keine Domain gewählt war (#95).
+- Umbenannte Domains behalten ihre Auswahl.
+- Schutz (IPS): „Nur beobachten“ wendet auch bestehende Sperren nicht mehr an.
+- Schutz (IPS): Sperrliste, Positivliste und Muster bleiben sichtbar, wenn der Schutz aus ist.
+
+### Update
+- Gesperrte Domains bleiben gesperrt. Nur eine Website-Wartung, die bisher nichts gesperrt hat (an oder geplant, aber keine Domain gewählt), wird ausgeschaltet bzw. verworfen. Ein Eintrag im System-Log nennt den Grund.
+- Ist 2factor_auth installiert, verhindert der Konflikt das Update.
+
+### Rückwärtskompatibel
+Ja, außer mit 2factor_auth. Einstellungen, API und Konsole bleiben kompatibel. Der alte Link auf *Einstellungen > Wartung* führt zu *Wartung > Zugang*.
+
 ## 3.8.0-beta3 (2026-12-24)
 
 ### Behoben
