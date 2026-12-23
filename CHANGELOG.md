@@ -1,21 +1,39 @@
 # Changelog
 
-## 3.8.0-beta3 (unveröffentlicht)
+## 3.8.0-beta3 (2026-12-24)
 
 ### Behoben
 - Wartung: **Die Website-Wartung sperrt mit YRewrite jetzt immer.** Bisher blieb die Website erreichbar, wenn die Wartung eingeschaltet, aber weder „Alle Domains sperren“ noch eine einzelne Domain gewählt war (#95). Jetzt gilt: Ohne Auswahl, bei nur einer Domain oder wenn alle gewählt sind, gilt die Wartung für alle Domains.
 
 ### Geändert
+- **Wartung: alles im Reiter Wartung.** Die Einstellungen der Wartung stehen nicht mehr unter *Einstellungen*, sondern im Reiter *Wartung*, aufgeteilt in *Status*, *Domains*, *Zeitplan*, *Wartungsseite* (Texte, Gestaltung, Antwort an Suchmaschinen, Text der Backend-Meldung; nur Admins) und *Zugang* (angemeldete Benutzer, IPs, Passwort, Umgehungs-Link mit Link je Domain, erreichbare Seiten). Der alte Link auf *Einstellungen > Wartung* führt zu *Wartung > Zugang*.
+- **Wartung als Funktion abschaltbar** (Einstellungen > Allgemein > Funktionen, Standard an). Ausgeschaltet verschwindet der Reiter Wartung (bis auf *Weiterleitungen*, falls eingeschaltet) und es wird nichts gesperrt, auch nicht über Zeitplan, Konsole oder API.
+- **Wartung > Domains: Einstellungen je Domain.** Bei mehreren Domains hat jede Domain eine Karte. Texte, Gestaltung, Antwort an Suchmaschinen (Statuscode, „Erneut versuchen nach“, stiller Modus) und Passwort lassen sich je Domain mit dem Schalter „Eigene Einstellungen“ abweichend einstellen; sonst gilt, was für alle Domains eingestellt ist. Gespeichert in `maintenance_domains` nach YRewrite-ID.
 - Wartung: **Seitenleiste wie bei den Einstellungen** mit den Abschnitten *Status*, *Domains*, *Zeitplan*, *Zugang* und *Weiterleitungen*. Jeder Eintrag zeigt seinen Stand, z. B. „Website gesperrt“, „alle 2 Domains“ oder „ab 24.12. 22:00“.
 - Wartung > Domains: Auswahl **„Alle Domains“ (Standard)** oder **„Nur ausgewählte Domains“** mit Häkchen. Bei nur einer Domain gibt es nichts auszuwählen, die Seite sagt das. Wer „Nur ausgewählte“ ohne Häkchen speichert, bekommt einen Hinweis; es gelten dann alle Domains.
 - Wartung > Status: Bei mehreren Domains steht am Schalter *Website*, wofür er gilt („Gilt für: alle 2 Domains“).
 - Zeitplan und Zugang (bisher unten auf der Status-Seite) sind eigene Abschnitte.
+- **2factor_auth wird nicht unterstützt** (`conflicts` in der package.yml). Für eine sichere Anmeldung die Passkeys des REDAXO-Kerns verwenden.
+
+### Neu
+- Wartung: **Zeitplan auch für das Backend.** Unter *Wartung > Zeitplan* lässt sich neben der Website auch das Backend zu einem Zeitpunkt sperren und wieder freigeben (nur Admins). Konsole: `upkeep:mode backend on --from … --until …`; API: `set_backend` mit `until`, der Status liefert `backend_start_at` und `backend_end_at`.
+- Wartung: **Text der Backend-Meldung pflegbar** (*Wartung > Wartungsseite > Backend-Meldung*). Redakteure sehen ihn auf der Sperrseite, dazu das geplante Ende.
+- Wartung: **Hinweisbalken im Backend, schließbar.** Eine geplante Backend-Wartung kündigt ein Balken für alle Benutzer an, mit Zeitraum und Text der Backend-Meldung. Admins sehen während einer Backend-Sperre einen Hinweis darauf. Geschlossen bleibt der Balken für die Sitzung des Browsers; ändert sich der Inhalt, erscheint er wieder.
+- Wartung: **Umgehungs-Link je Domain.** Die Freischaltung gilt je Domain. *Wartung > Zugang* und die Einstellungen zeigen deshalb für jede Domain den passenden Link mit Kopier-Knopf; bisher gab es nur den Link der Hauptdomain.
+- Wartung: **Wartungsseite ansehen.** Ein Knopf unter *Wartung > Status* zeigt die Wartungsseite so, wie Besucher sie sehen, mit einem Vorschau-Hinweis. Die Wartung muss dafür nicht eingeschaltet sein.
+- Wartung: **Hinweis für Freigeschaltete.** Wer trotz Website-Wartung auf die Website kommt (Anmeldung, IP, Passwort, Link), sieht unten links einen schließbaren Hinweis, dass Besucher die Wartungsseite sehen. Abschaltbar in den Einstellungen.
+- Wartung: **Umbenannte Domains behalten ihre Auswahl.** Wird eine Domain in YRewrite umbenannt, übernimmt upkeep die Auswahl unter *Wartung > Domains* auf den neuen Namen.
+- Konsole: `upkeep:mode status` zeigt Stand, Zeitplan und Domains; `upkeep:mode domains all` bzw. `upkeep:mode domains a.de,b.de` legt fest, für welche Domains die Website-Wartung gilt. `upkeep:mode backend|frontend off` verwirft auch einen geplanten Beginn.
+- Wartung: **Erreichbare Seiten.** Unter *Wartung > Zugang > Erreichbare Seiten* lassen sich Artikel aus der Struktur wählen (z. B. Impressum und Datenschutz), die während der Wartung erreichbar bleiben; die Wartungsseite verlinkt sie (nur die der aktuellen Domain). Dazu freie Pfade, etwa `/media/` für Bilder über den Media Manager. Der Extension Point `UPKEEP_ALLOWED_PATHS` gilt weiter.
+- Wartungsseite: **Countdown** bis zum geplanten Ende (abschaltbar).
+- Wartungsseite: **Gestaltung im Backend:** Logo, Akzentfarbe, Hintergrundfarbe und Hintergrundbild aus dem Medienpool, ohne das Fragment zu überschreiben.
+- Wartungsseite: **Kontakt für Besucher**; E-Mail-Adressen und Telefonnummern werden verlinkt.
 
 ### Update
 - War die Website-Wartung eingeschaltet, aber wegen fehlender Domain-Auswahl wirkungslos, schaltet das Update sie aus. Die Website bleibt damit so erreichbar wie vorher, statt nach dem Update unerwartet gesperrt zu sein. Ein Eintrag im System-Log nennt den Grund.
 
 ### Rückwärtskompatibel
-Ja. Einstellungen (`all_domains_locked`, `domain_status`), API und Konsole bleiben unverändert. Die Adresse `upkeep/maintenance/domains` gilt weiter.
+Ja, außer bei Installationen mit 2factor_auth (siehe oben). Einstellungen (`all_domains_locked`, `domain_status`), API und Konsole bleiben kompatibel. Die Adresse `upkeep/maintenance/domains` gilt weiter.
 
 ## 3.8.0-beta2 (2026-12-09)
 

@@ -20,15 +20,22 @@ if ('' !== ($probePreview = rex_get('probe_preview', 'string', ''))) {
     \KLXM\Upkeep\ProbePage::send($probePreview, true);
 }
 $sections = SettingsSections::all();
-$section = rex_request('section', 'string', 'general');
-if (!isset($sections[$section])) {
+// Eingebunden in eine andere Seite (z. B. Wartung > Zugang): nur dieser Bereich, ohne Seitenleiste
+$embedSection = isset($upkeepEmbedSection) && is_string($upkeepEmbedSection) && isset($sections[$upkeepEmbedSection]) ? $upkeepEmbedSection : null;
+$section = $embedSection ?? rex_request('section', 'string', 'general');
+// Die Wartung wird im Reiter Wartung eingestellt
+if (null === $embedSection && 'maintenance' === $section) {
+    rex_response::sendRedirect(rex_url::backendPage('upkeep/maintenance/access', [], false));
+}
+if (!isset($sections[$section]) || (null === $embedSection && isset($sections[$section]['embedded']))) {
     $section = 'general';
 }
 $def = $sections[$section];
 $csrf = rex_csrf_token::factory('upkeep_settings');
-$url = static fn (string $s) => rex_url::backendPage('upkeep/settings', ['section' => $s]);
+// Bereiche mit eigener Seite (Wartung) verlinken auf diese Seite
+$url = static fn (string $s) => rex_url::backendPage($sections[$s]['embedded'] ?? 'upkeep/settings', isset($sections[$s]['embedded']) ? [] : ['section' => $s]);
 $label = static fn (string $key) => rex_i18n::rawMsg('upkeep_set_' . $key);
-$help = static function (string $key) use ($addon): string {
+$help = static function (string $key): string {
     $k = 'upkeep_set_' . $key . '_help';
     $text = rex_i18n::rawMsg($k);
     return $text === '[translate:' . $k . ']' ? '' : $text;
@@ -138,6 +145,23 @@ if ('post' === rex_request_method()) {
                         continue 2;
                     }
                     break;
+                case 'idlist':
+                    $ids = array_filter(array_map('intval', explode(',', $value)), static fn (int $id) => $id > 0);
+                    $value = implode(',', array_unique($ids));
+                    break;
+                case 'media':
+                    if ('' !== $value && null === rex_media::get($value)) {
+                        $errors[] = rex_i18n::rawMsg('upkeep_set_error_media', $label($key));
+                        continue 2;
+                    }
+                    break;
+                case 'color':
+                    if ('' !== $value && !preg_match('/^#[0-9a-f]{6}$/i', $value)) {
+                        $errors[] = rex_i18n::rawMsg('upkeep_set_error_color', $label($key));
+                        continue 2;
+                    }
+                    $value = strtolower($value);
+                    break;
                 case 'langcode':
                     if (!preg_match('/^[a-z]{2}([_-][a-z]{2})?$/i', $value)) {
                         $errors[] = rex_i18n::rawMsg('upkeep_set_error_langcode', $value);
@@ -152,7 +176,7 @@ if ('post' === rex_request_method()) {
             $errors[] = rex_i18n::rawMsg('upkeep_set_exclude_warn_default');
         }
         // Guard (Software außerhalb von REDAXO): Einstellungen sofort ins Abbild übernehmen
-        if (in_array($section, ['general', 'ips', 'maintenance'], true)) {
+        if (in_array($section, ['general', 'ips', 'maint_access'], true)) {
             \KLXM\Upkeep\GuardSync::export();
         }
         $messages[] = $errors
@@ -179,15 +203,13 @@ if ('post' === rex_request_method()) {
                     $result = IntrusionPrevention::cleanupExpiredData();
                     $parts = [];
                     foreach ((array) $result as $k => $v) {
-                        if (is_numeric($v)) {
-                            $parts[] = rex_escape((string) $k) . ': ' . (int) $v;
-                        }
+                        $parts[] = rex_escape((string) $k) . ': ' . (int) $v;
                     }
                     $messages[] = rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_set_cleanup_done')) . ($parts ? ' (' . implode(', ', $parts) . ')' : ''));
                     break;
                 case 'geoip_update':
                     @set_time_limit(120);
-                    $ok = method_exists(IntrusionPrevention::class, 'updateGeoDatabase') && IntrusionPrevention::updateGeoDatabase();
+                    $ok = IntrusionPrevention::updateGeoDatabase();
                     $messages[] = $ok ? rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_ips_geo_update_success'))) : rex_view::error(rex_escape(rex_i18n::rawMsg('upkeep_ips_geo_update_error')));
                     break;
                 case 'mail_cleanup':
@@ -233,7 +255,7 @@ if ('post' === rex_request_method()) {
 
 // ---------- Seitenleiste ----------
 $sidebar = '<nav class="upk-sidebar" aria-label="' . rex_escape(rex_i18n::rawMsg('upkeep_nav_settings')) . '">';
-$order = ['general', '-', 'maintenance', 'redirects', '-', 'ips', 'forms', 'mail', '-', 'advisor', 'reporting', 'api'];
+$order = ['general', '-', 'redirects', '-', 'ips', 'forms', 'mail', '-', 'advisor', 'reporting', 'api'];
 foreach ($order as $key) {
     if ('-' === $key) {
         $sidebar .= '<div class="upk-sidebar-sep"></div>';
@@ -247,7 +269,7 @@ foreach ($order as $key) {
 $sidebar .= '</nav>';
 
 // ---------- Felder rendern ----------
-$renderField = static function (array $field) use ($addon, $label, $help, $section, $url): string {
+$renderField = static function (array $field) use ($addon, $label, $help, $url): string {
     $key = $field['key'];
     $id = 'upk-f-' . $key;
     $type = $field['type'];
@@ -281,7 +303,7 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
             if ('formnames' === ($field['explain'] ?? '')) {
                 // Erklärung: woher der Formularname kommt, wie man ihn setzt oder ein Formular direkt ausnimmt
                 $code = static fn (string $c) => '<code>' . rex_escape($c) . '</code>';
-                $seen = class_exists(\KLXM\Upkeep\FormProtection::class) ? array_keys((array) (\KLXM\Upkeep\FormProtection::getStats(365)['by_form'] ?? [])) : [];
+                $seen = class_exists(\KLXM\Upkeep\FormProtection::class) ? array_keys((array) \KLXM\Upkeep\FormProtection::getStats(365)['by_form']) : [];
                 $html .= '<div class="upk-explain">'
                     . '<p>' . rex_escape(rex_i18n::rawMsg('upkeep_set_exclude_explain_name')) . '</p>'
                     . '<p>' . rex_escape(rex_i18n::rawMsg('upkeep_set_exclude_explain_set')) . '</p>'
@@ -294,6 +316,15 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
                     . '</div>';
             }
             return $html;
+        case 'articles':
+            return Ui::row($label($key), rex_var_linklist::getWidget((int) $field['widgetId'], $key, (string) $value), $help($key), 'REX_LINKLIST_SELECT_' . (int) $field['widgetId'], '', true);
+        case 'media':
+            return Ui::row($label($key), rex_var_media::getWidget((int) $field['widgetId'], $key, (string) $value, ['types' => 'jpg,jpeg,png,gif,svg,webp,avif']), $help($key), 'REX_MEDIA_' . (int) $field['widgetId']);
+        case 'color':
+            $color = (string) $value;
+            return Ui::row($label($key), '<div class="upk-color"><input class="form-control upk-mono" type="text" id="' . $id . '" name="' . rex_escape($key) . '" value="' . rex_escape($color) . '"'
+                . ' placeholder="' . rex_escape((string) ($field['placeholder'] ?? '')) . '" pattern="#[0-9a-fA-F]{6}" maxlength="7">'
+                . '<span class="upk-color-swatch" aria-hidden="true" style="background:' . rex_escape('' !== $color ? $color : (string) ($field['placeholder'] ?? 'transparent')) . '"></span></div>', $help($key), $id);
         case 'password':
             $isSet = '' !== (string) $addon->getConfig($field['hashKey'], '') || '' !== (string) $addon->getConfig($key, '');
             return Ui::row($label($key), '<input class="form-control" type="password" autocomplete="new-password" minlength="8" id="' . $id . '" name="' . rex_escape($key) . '" placeholder="'
@@ -301,10 +332,15 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
         case 'secret':
             $secret = (string) $addon->getConfig($key, '');
             $display = $secret;
-            if (!empty($field['bypassLink']) && '' !== $secret) {
-                $display = rtrim((string) rex::getServer(), '/') . '/?' . rawurlencode((string) $addon->getConfig('bypass_param_key', 'access')) . '=' . rawurlencode($secret);
+            $links = !empty($field['bypassLink']) && '' !== $secret ? \KLXM\Upkeep\Upkeep::getBypassUrls(false, false) : [];
+            if (1 === count($links)) {
+                $display = (string) reset($links);
             }
             $control = '<input class="form-control upk-mono" type="text" readonly id="' . $id . '" value="' . rex_escape($display) . '" placeholder="' . rex_escape(rex_i18n::rawMsg('upkeep_set_secret_empty')) . '">';
+            // Mehrere Domains: ein Link je Domain (die Freischaltung gilt je Domain)
+            if (count($links) > 1) {
+                $control = Ui::bypassLinkList($links);
+            }
             return Ui::row($label($key), $control, $help($key), $id, '', true)
                 . '<div class="upk-row"><div class="upk-row-label"></div><div class="upk-row-control">'
                 . '<button type="submit" form="upk-action-' . rex_escape($field['action']) . '" class="btn btn-default btn-xs" data-confirm="' . rex_escape(rex_i18n::rawMsg('upkeep_set_secret_regenerate_confirm')) . '">'
@@ -316,7 +352,7 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
             $html = '';
             foreach ($rows as $i => $row) {
                 $isNew = !empty($row['_new']);
-                $f = static function (string $name, string $type = 'text') use ($row, $i, $addon) {
+                $f = static function (string $name, string $type = 'text') use ($row, $i) {
                     $fid = 'upk-lt-' . $i . '-' . $name;
                     $val = (string) ($row[$name] ?? '');
                     $input = 'textarea' === $type
@@ -336,11 +372,11 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
 };
 
 // ---------- Inhalt ----------
-$content = '<div class="upk-settings-head">' . Ui::icon($def['icon'], $def['color'])
+$content = null !== $embedSection ? '' : '<div class="upk-settings-head">' . Ui::icon($def['icon'], $def['color'])
     . '<div><h2>' . rex_escape(rex_i18n::rawMsg('upkeep_set_section_' . $section)) . '</h2><p>' . rex_escape(rex_i18n::rawMsg('upkeep_set_section_' . $section . '_desc')) . '</p></div></div>';
 $content .= implode('', $messages);
 // Hinter einem nicht eingetragenen Proxy sieht Upkeep alle Besucher unter dessen Adresse und würde ihn sperren
-if (in_array($section, ['general', 'ips', 'maintenance'], true) && null !== ($proxyHint = \KLXM\Upkeep\ClientIp::untrustedProxyHint())) {
+if (in_array($section, ['general', 'ips', 'maint_access'], true) && null !== ($proxyHint = \KLXM\Upkeep\ClientIp::untrustedProxyHint())) {
     $content .= rex_view::warning(rex_escape(rex_i18n::rawMsg('upkeep_set_proxy_untrusted', $proxyHint['ip'], $proxyHint['header'])));
 }
 
@@ -417,4 +453,4 @@ if ($tools) {
     $content .= Ui::group(rex_i18n::rawMsg('upkeep_set_group_tools'), $tools);
 }
 
-echo '<div class="upk-settings">' . $sidebar . '<div class="upk-settings-main">' . $content . '</div></div>';
+echo null !== $embedSection ? $content : '<div class="upk-settings">' . $sidebar . '<div class="upk-settings-main">' . $content . '</div></div>';

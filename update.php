@@ -17,6 +17,10 @@ rex_file::delete(rex_path::addonData('upkeep', 'store/ips_last_cleanup'));
 // sperrt, wird eine solche wirkungslose Wartung ausgeschaltet (die Website bleibt so erreichbar wie vorher).
 (static function (): void {
     $addon = rex_addon::get('upkeep');
+    // Nur beim Update von einer älteren Version (in update.php liefert getVersion() noch die installierte Version)
+    if (rex_version::compare((string) $addon->getVersion(), '3.8.0-beta3', '>=')) {
+        return;
+    }
     if (!$addon->getConfig('frontend_active', false) || $addon->getConfig('all_domains_locked', false) || !rex_addon::get('yrewrite')->isAvailable()) {
         return;
     }

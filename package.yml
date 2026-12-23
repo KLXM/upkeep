@@ -1,5 +1,5 @@
 package: upkeep
-version: '3.8.0-beta2'
+version: '3.8.0-beta3'
 author: KLXM Crossmedia
 supportpage: https://github.com/klxm/upkeep
 load: late
@@ -17,16 +17,6 @@ page:
             title: 'translate:upkeep_nav_dashboard'
             icon: 'rex-icon fa fa-th-large'
             perm: upkeep[]
-        maintenance:
-            title: 'translate:upkeep_nav_maintenance'
-            icon: 'rex-icon fa fa-power-off'
-            perm: upkeep[]
-            subpages:
-                status: {title: 'translate:upkeep_nav_maintenance_status', icon: 'rex-icon fa fa-toggle-on', perm: 'upkeep[maintenance]'}
-                domains: {title: 'translate:upkeep_nav_maintenance_domains', icon: 'rex-icon fa fa-sitemap', perm: 'upkeep[domains]'}
-                schedule: {title: 'translate:upkeep_nav_maintenance_schedule', icon: 'rex-icon fa fa-clock-o', perm: 'upkeep[maintenance]'}
-                access: {title: 'translate:upkeep_nav_maintenance_access', icon: 'rex-icon fa fa-key', perm: 'upkeep[maintenance]'}
-                redirects: {title: 'translate:upkeep_nav_maintenance_redirects', icon: 'rex-icon fa fa-share', perm: 'upkeep[domain_mapping]'}
         protection:
             title: 'translate:upkeep_nav_protection'
             icon: 'rex-icon fa fa-shield'
@@ -48,6 +38,17 @@ page:
             title: 'translate:upkeep_nav_storage'
             icon: 'rex-icon fa fa-hdd-o'
             perm: upkeep[]
+        maintenance:
+            title: 'translate:upkeep_nav_maintenance'
+            icon: 'rex-icon fa fa-power-off'
+            perm: upkeep[]
+            subpages:
+                status: {title: 'translate:upkeep_nav_maintenance_status', icon: 'rex-icon fa fa-toggle-on', perm: 'upkeep[maintenance]'}
+                domains: {title: 'translate:upkeep_nav_maintenance_domains', icon: 'rex-icon fa fa-sitemap', perm: 'upkeep[domains]'}
+                schedule: {title: 'translate:upkeep_nav_maintenance_schedule', icon: 'rex-icon fa fa-clock-o', perm: 'upkeep[maintenance]'}
+                page: {title: 'translate:upkeep_nav_maintenance_page', icon: 'rex-icon fa fa-paint-brush', perm: admin}
+                access: {title: 'translate:upkeep_nav_maintenance_access', icon: 'rex-icon fa fa-key', perm: 'upkeep[maintenance]'}
+                redirects: {title: 'translate:upkeep_nav_maintenance_redirects', icon: 'rex-icon fa fa-share', perm: 'upkeep[domain_mapping]'}
         settings:
             title: 'translate:upkeep_nav_settings'
             icon: 'rex-icon fa fa-sliders'
@@ -64,6 +65,11 @@ requires:
 
 suggests:
     cronjob: '^2.8'
+
+# Nicht unterstützt; für eine sichere Anmeldung die Passkeys des REDAXO-Kerns verwenden.
+conflicts:
+    packages:
+        2factor_auth: '*'
 
 permissions:
     upkeep[]: 'translate:upkeep_perm_base'

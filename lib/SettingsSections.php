@@ -6,10 +6,13 @@ use rex_addon;
 
 /**
  * Alle Einstellungen von upkeep an einer Stelle: Bereiche, Gruppen, Felder, Standardwerte.
- * Die Seite pages/settings.php rendert und speichert ausschließlich anhand dieser Definition.
+ * Die Seite pages/settings.php rendert und speichert ausschließlich anhand dieser Definition. Bereiche mit
+ * 'embedded' erscheinen nicht in der Seitenleiste der Einstellungen, sondern auf der genannten Seite
+ * (pages/settings.php wird dort mit \$upkeepEmbedSection eingebunden).
  *
  * Feldtypen: switch, text, email, number, textarea, select, password (nur setzen, wird als Hash gespeichert),
- * secret (nur anzeigen + neu erzeugen), langtexts (Texte der Wartungsseite je Sprache).
+ * secret (nur anzeigen + neu erzeugen), langtexts (Texte der Wartungsseite je Sprache),
+ * articles (Artikelliste, widgetId), media (Datei aus dem Medienpool, widgetId), color (#rrggbb oder leer).
  */
 final class SettingsSections
 {
@@ -21,6 +24,7 @@ final class SettingsSections
                 'icon' => 'fa-sliders', 'color' => 'gray',
                 'groups' => [
                     ['title' => 'upkeep_set_group_modules', 'note' => 'upkeep_set_group_modules_note', 'fields' => [
+                        ['key' => 'maintenance_active', 'type' => 'switch', 'default' => 1, 'icon' => ['fa-power-off', 'red'], 'link' => 'maint_access'],
                         ['key' => 'ips_active', 'type' => 'switch', 'default' => 0, 'icon' => ['fa-shield', 'blue'], 'link' => 'ips'],
                         ['key' => 'form_protection_active', 'type' => 'switch', 'default' => 0, 'icon' => ['fa-wpforms', 'green'], 'link' => 'forms'],
                         ['key' => 'mail_security_active', 'type' => 'switch', 'default' => 0, 'icon' => ['fa-envelope-o', 'teal'], 'link' => 'mail'],
@@ -39,11 +43,13 @@ final class SettingsSections
                     ]],
                 ],
             ],
-            'maintenance' => [
-                'icon' => 'fa-power-off', 'color' => 'red', 'state' => 'frontend_active',
+            // Wartung: wird im Reiter Wartung eingestellt (pages/maintenance.*.php), nicht in der Seitenleiste der Einstellungen
+            'maint_access' => [
+                'icon' => 'fa-key', 'color' => 'green', 'embedded' => 'upkeep/maintenance/access',
                 'groups' => [
                     ['title' => 'upkeep_set_group_access', 'fields' => [
                         ['key' => 'bypass_logged_in', 'type' => 'switch', 'default' => 1],
+                        ['key' => 'frontend_bypass_notice', 'type' => 'switch', 'default' => 1],
                         ['key' => 'allowed_ips', 'type' => 'textarea', 'default' => '', 'validate' => 'iplist', 'currentIp' => true],
                         ['key' => 'frontend_password', 'type' => 'password', 'hashKey' => 'frontend_password_hash'],
                     ]],
@@ -52,15 +58,35 @@ final class SettingsSections
                         ['key' => 'bypass_param_key', 'type' => 'text', 'default' => 'access', 'validate' => 'paramname'],
                         ['key' => 'bypass_secret', 'type' => 'secret', 'action' => 'regenerate_bypass', 'bypassLink' => true],
                     ]],
+                    ['title' => 'upkeep_set_group_exceptions', 'fields' => [
+                        ['key' => 'allowed_articles', 'type' => 'articles', 'default' => '', 'validate' => 'idlist', 'widgetId' => 71],
+                        ['key' => 'allowed_paths', 'type' => 'textarea', 'default' => '', 'placeholder' => "/media/\n/sitemap.xml"],
+                    ]],
+                ],
+            ],
+            'maint_page' => [
+                'icon' => 'fa-paint-brush', 'color' => 'purple', 'embedded' => 'upkeep/maintenance/page',
+                'groups' => [
+                    ['title' => 'upkeep_set_group_texts', 'fields' => [
+                        ['key' => 'multilanguage_enabled', 'type' => 'switch', 'default' => 1],
+                        ['key' => 'multilanguage_default', 'type' => 'text', 'default' => 'de', 'validate' => 'langcode'],
+                        ['key' => 'multilanguage_texts', 'type' => 'langtexts'],
+                    ]],
+                    ['title' => 'upkeep_set_group_design', 'note' => 'upkeep_set_group_design_note', 'fields' => [
+                        ['key' => 'page_logo', 'type' => 'media', 'default' => '', 'validate' => 'media', 'widgetId' => 72],
+                        ['key' => 'page_primary_color', 'type' => 'color', 'default' => '', 'validate' => 'color', 'placeholder' => '#5b98d7'],
+                        ['key' => 'page_bg_color', 'type' => 'color', 'default' => '', 'validate' => 'color', 'placeholder' => '#f8f8f8'],
+                        ['key' => 'page_bg_image', 'type' => 'media', 'default' => '', 'validate' => 'media', 'widgetId' => 73],
+                        ['key' => 'page_countdown', 'type' => 'switch', 'default' => 1],
+                        ['key' => 'page_contact', 'type' => 'textarea', 'default' => '', 'placeholder' => "info@example.org\n01234 56789"],
+                    ]],
                     ['title' => 'upkeep_set_group_http', 'fields' => [
                         ['key' => 'http_status_code', 'type' => 'select', 'default' => '503', 'options' => ['503' => 'upkeep_http_503', '403' => 'upkeep_http_403']],
                         ['key' => 'retry_after', 'type' => 'number', 'default' => 3600, 'min' => 0, 'max' => 604800],
                         ['key' => 'silent_mode', 'type' => 'switch', 'default' => 0],
                     ]],
-                    ['title' => 'upkeep_set_group_texts', 'fields' => [
-                        ['key' => 'multilanguage_enabled', 'type' => 'switch', 'default' => 1],
-                        ['key' => 'multilanguage_default', 'type' => 'text', 'default' => 'de', 'validate' => 'langcode'],
-                        ['key' => 'multilanguage_texts', 'type' => 'langtexts'],
+                    ['title' => 'upkeep_set_group_backend', 'fields' => [
+                        ['key' => 'backend_message', 'type' => 'textarea', 'default' => ''],
                     ]],
                 ],
             ],

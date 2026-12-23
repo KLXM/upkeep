@@ -115,7 +115,10 @@ $addon = Upkeep::getAddon();
         
         <h1 class="maintenance-title"><?= rex_escape($addon->i18n('upkeep_backend_maintenance')) ?></h1>
         <div class="maintenance-message">
-            <p><?= rex_escape($addon->i18n('upkeep_backend_maintenance_message')) ?></p>
+            <p><?= nl2br(rex_escape(Upkeep::getBackendMessage())) ?></p>
+            <?php if (($backAt = Upkeep::getSchedule('backend')['end']) > 0): ?>
+            <p><strong><?= rex_escape($addon->i18n('upkeep_backend_back_at', date('d.m.Y H:i', $backAt))) ?></strong></p>
+            <?php endif ?>
             <p><?= rex_escape($addon->i18n('upkeep_contact_admin')) ?></p>
         </div>
         

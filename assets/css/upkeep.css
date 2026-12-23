@@ -558,3 +558,39 @@ details.upk-group[open] > summary { border-bottom: 1px solid var(--upk-sep); }
 .upk-domain-scope:has(input[name="domain_scope"][value="all"]:checked) .upk-domain-list { display: none; }
 .upk-sidebar a > span:not(.upk-state) { display: flex; flex-direction: column; min-width: 0; }
 .upk-sidebar a small { font-size: 11px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Umgehungs-Links je Domain */
+.upk-link-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.upk-link-item { display: grid; grid-template-columns: minmax(8em, 14em) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.upk-link-name { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 767px) { .upk-link-item { grid-template-columns: 1fr; } }
+
+/* Hinweisbalken im Backend */
+.upk-backend-notice { display: flex; gap: 8px; align-items: baseline; }
+.upk-backend-notice .close { order: 2; margin-left: auto; }
+
+/* Farbfeld in den Einstellungen: Muster links im Eingabefeld */
+.upk-color { position: relative; }
+.upk-color .form-control { padding-left: 38px; }
+.upk-color-swatch { position: absolute; left: 7px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, .2); pointer-events: none; }
+
+/* Wartung > Domains: Karte je Domain, Bereiche mit Schalter „Eigene Einstellungen“ */
+.upk-domain-card { margin: 0 0 10px; }
+.upk-domain-card > summary { cursor: pointer; display: flex; gap: 8px; align-items: center; padding: 10px 14px; border: 1px solid var(--upk-border); border-radius: var(--upk-radius); background: var(--upk-bg); color: var(--upk-text); list-style: none; }
+.upk-domain-card > summary::-webkit-details-marker { display: none; }
+.upk-domain-card > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--upk-muted); border-bottom: 2px solid var(--upk-muted); transform: rotate(45deg); margin-top: -4px; }
+.upk-domain-card[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.upk-domain-card > summary small { color: var(--upk-muted); }
+.upk-domain-card[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.upk-domain-card > .upk-group { margin: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.upk-dblock + .upk-dblock { border-top: 1px solid var(--upk-border); }
+.upk-dblock-head .upk-row-control { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.upk-dblock-label { font-size: 12px; color: var(--upk-muted); }
+.upk-dblock-body { padding: 0 0 6px 18px; border-left: 3px solid var(--upk-border); margin: 0 14px 10px; }
+.upk-dblock:not(:has(.upk-dblock-head input[type="checkbox"]:checked)) .upk-dblock-body,
+.upk-dblock:not(:has(.upk-dblock-head input[type="checkbox"]:checked)) .upk-dblock-on,
+.upk-dblock:has(.upk-dblock-head input[type="checkbox"]:checked) .upk-dblock-off { display: none; }
+.upk-group-note--top { margin: -2px 4px 10px; }
+
+/* Wartung > Wartungsseite: Werkzeuge über dem Formular */
+.upk-page-tools { display: flex; justify-content: flex-end; margin: 0 0 10px; }

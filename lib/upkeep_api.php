@@ -61,14 +61,23 @@ class rex_api_upkeep extends rex_api_function
             $this->sendJsonResponse(['success' => false, 'error' => 'Method not allowed, use POST'], 405, ['Allow' => 'POST']);
         }
 
+        // Wartung als Funktion ausgeschaltet: nur Status, keine Änderungen
+        if ('status' !== $action && !Upkeep::isModuleActive()) {
+            $this->sendJsonResponse(['success' => false, 'error' => 'Maintenance is disabled in the upkeep settings'], 409);
+        }
+
         switch ($action) {
             case 'status':
+                $result['maintenance_enabled'] = Upkeep::isModuleActive();
                 $result['frontend_active'] = (bool) $addon->getConfig('frontend_active', false);
                 $result['backend_active'] = (bool) $addon->getConfig('backend_active', false);
                 $result['all_domains_locked'] = (bool) $addon->getConfig('all_domains_locked', false);
                 $schedule = Upkeep::getSchedule();
                 $result['frontend_start_at'] = $schedule['start'] > 0 ? date('c', $schedule['start']) : null;
                 $result['frontend_end_at'] = $schedule['end'] > 0 ? date('c', $schedule['end']) : null;
+                $backendSchedule = Upkeep::getSchedule('backend');
+                $result['backend_start_at'] = $backendSchedule['start'] > 0 ? date('c', $backendSchedule['start']) : null;
+                $result['backend_end_at'] = $backendSchedule['end'] > 0 ? date('c', $backendSchedule['end']) : null;
                 $result['success'] = true;
                 break;
 
@@ -94,8 +103,21 @@ class rex_api_upkeep extends rex_api_function
 
             case 'set_backend':
                 $status = $this->statusParam();
+                // Optional: automatisches Ende wie bei set_frontend
+                $untilRaw = trim(rex_request('until', 'string', ''));
+                $until = 0;
+                if ($untilRaw !== '') {
+                    $until = ctype_digit($untilRaw) ? (int) $untilRaw : (int) strtotime($untilRaw);
+                    if (!$status || $until <= time()) {
+                        $this->sendJsonResponse(['success' => false, 'error' => 'Invalid until (needs status=1 and a time in the future)'], 400);
+                    }
+                }
                 Upkeep::setMaintenance('backend', $status, 'api');
+                if ($until > 0) {
+                    Upkeep::setSchedule(0, $until, 'api', 'backend');
+                }
                 $result['backend_active'] = $status;
+                $result['backend_end_at'] = $until > 0 ? date('c', $until) : null;
                 $result['success'] = true;
                 break;
 

@@ -4,11 +4,14 @@ namespace KLXM\Upkeep;
 
 use rex;
 use rex_addon;
+use rex_article;
 use rex_backend_login;
+use rex_clang;
 use rex_config;
 use rex_dir;
 use rex_extension;
 use rex_extension_point;
+use rex_i18n;
 use rex_fragment;
 use rex_login;
 use rex_logger;
@@ -49,7 +52,11 @@ class Upkeep
     public static function getAddon(): rex_addon
     {
         if (self::$addon === null) {
-            self::$addon = rex_addon::get('upkeep');
+            $addon = rex_addon::get('upkeep');
+            if (!$addon instanceof rex_addon) {
+                throw new \RuntimeException('AddOn upkeep is not available.');
+            }
+            self::$addon = $addon;
         }
         return self::$addon;
     }
@@ -110,6 +117,44 @@ class Upkeep
     }
 
     /**
+     * Umbenannte YRewrite-Domains behalten ihre Auswahl: Die Auswahl ist nach Domain-Namen gespeichert,
+     * daher merkt sich upkeep die Namen je Domain-ID und schiebt die Auswahl bei einer Umbenennung mit.
+     * Läuft bei Backend-Anfragen; schreibt nur, wenn sich etwas geändert hat.
+     */
+    public static function syncDomainNames(): void
+    {
+        if (!rex_addon::get('yrewrite')->isAvailable()) {
+            return;
+        }
+        $current = [];
+        foreach (rex_yrewrite::getDomains() as $name => $domain) {
+            if ('default' !== $name && $domain->getId()) {
+                $current[(int) $domain->getId()] = (string) $name;
+            }
+        }
+        $known = (array) self::getConfig('domain_names', []);
+        $known = array_combine(array_map('intval', array_keys($known)), array_map('strval', $known)) ?: [];
+        if ($known === $current) {
+            return;
+        }
+        $addon = self::getAddon();
+        // ID bekannt, Name anders = umbenannt
+        $renamed = array_diff_assoc(array_intersect_key($current, $known), array_intersect_key($known, $current));
+        if ([] !== $renamed) {
+            $status = (array) self::getConfig('domain_status', []);
+            // erst alle alten und neuen Namen entfernen, damit getauschte Namen sich nicht überschreiben
+            $moved = array_diff_key($status, array_flip(array_intersect_key($known, $renamed)), array_flip($renamed));
+            foreach ($renamed as $id => $newName) {
+                if (array_key_exists($known[$id], $status)) {
+                    $moved[$newName] = $status[$known[$id]];
+                }
+            }
+            $addon->setConfig('domain_status', $moved);
+        }
+        $addon->setConfig('domain_names', $current);
+    }
+
+    /**
      * Welche Domains die Website-Wartung sperrt: null = alle Domains, sonst die ausgewählten.
      * Alle gelten, wenn „alle Domains“ gewählt ist, es höchstens eine Domain gibt oder keine
      * (noch vorhandene) Domain ausgewählt ist – eine eingeschaltete Wartung sperrt also nie nichts.
@@ -132,6 +177,9 @@ class Upkeep
      */
     public static function hasFrontendPassword(): bool
     {
+        if (is_string(self::currentDomainBlock('password'))) {
+            return self::frontendPasswordHash() !== '';
+        }
         return (string) self::getConfig('frontend_password_hash', '') !== ''
             || (string) self::getConfig('frontend_password', '') !== '';
     }
@@ -215,6 +263,10 @@ class Upkeep
      */
     private static function verifyFrontendPassword(string $input): bool
     {
+        $domainHash = self::currentDomainBlock('password');
+        if (is_string($domainHash)) {
+            return '' !== $domainHash && password_verify($input, $domainHash);
+        }
         $hash = (string) self::getConfig('frontend_password_hash', '');
         if ($hash !== '') {
             if (!password_verify($input, $hash)) {
@@ -240,7 +292,7 @@ class Upkeep
      */
     private static function passwordSessionToken(): string
     {
-        $hash = (string) self::getConfig('frontend_password_hash', '');
+        $hash = self::frontendPasswordHash();
         if ($hash === '') {
             $hash = 'legacy:' . (string) self::getConfig('frontend_password', '');
         }
@@ -267,7 +319,7 @@ class Upkeep
             return false;
         }
         $value = rex_session('upkeep_authorized', 'string', '');
-        if (!is_string($value) || $value === '') {
+        if ($value === '') {
             return false;
         }
         if (self::hasFrontendPassword() && hash_equals(self::passwordSessionToken(), $value)) {
@@ -362,17 +414,53 @@ class Upkeep
     /**
      * Fertiger Umgehungs-Link für die Startseite (oder null, wenn deaktiviert).
      */
-    public static function getBypassUrl(): ?string
+    public static function getBypassUrl(?string $baseUrl = null): ?string
     {
         if (!self::getConfig('allow_bypass_param', 0)) {
             return null;
         }
+        return self::buildBypassUrl($baseUrl ?? rex::getServer());
+    }
+
+    /** Link mit dem geheimen Wert für eine Basisadresse (ohne Prüfung, ob der Link eingeschaltet ist); null ohne Wert */
+    public static function buildBypassUrl(string $baseUrl): ?string
+    {
         $key = (string) self::getConfig('bypass_param_key', 'access');
         $secret = self::getBypassSecret(false);
         if ($key === '' || $secret === '') {
             return null;
         }
-        return rex::getServer() . '?' . rawurlencode($key) . '=' . rawurlencode($secret);
+        $baseUrl = rtrim($baseUrl, '/') . '/';
+        return $baseUrl . '?' . rawurlencode($key) . '=' . rawurlencode($secret);
+    }
+
+    /**
+     * Umgehungs-Links je Domain: Die Freischaltung gilt je Domain (eigene Sitzung), daher braucht jede
+     * gesperrte Domain ihren eigenen Link. Ohne YRewrite bzw. ohne Domains: ein Link für die Installation.
+     *
+     * @param bool $onlyLocked nur Domains, für die die Website-Wartung gilt
+     * @param bool $requireEnabled leer, solange der Link in den Einstellungen ausgeschaltet ist
+     * @return array<string, string> Domain-Name => Link
+     */
+    public static function getBypassUrls(bool $onlyLocked = true, bool $requireEnabled = true): array
+    {
+        if ($requireEnabled && !self::getConfig('allow_bypass_param', 0)) {
+            return [];
+        }
+        $locked = $onlyLocked ? self::lockedDomains() : null;
+        $urls = [];
+        if (rex_addon::get('yrewrite')->isAvailable()) {
+            foreach (rex_yrewrite::getDomains() as $name => $domain) {
+                if ('default' !== $name && (null === $locked || in_array($name, $locked, true))
+                    && null !== ($url = self::buildBypassUrl((string) $domain->getUrl()))) {
+                    $urls[$name] = $url;
+                }
+            }
+        }
+        if ([] === $urls && null !== ($url = self::buildBypassUrl(rex::getServer()))) {
+            $urls[(string) (parse_url(rex::getServer(), PHP_URL_HOST) ?: rex::getServer())] = $url;
+        }
+        return $urls;
     }
 
     /**
@@ -391,12 +479,21 @@ class Upkeep
         return rex::getUser() instanceof rex_user;
     }
 
+    /** Ist die Wartung als Funktion eingeschaltet (Einstellungen > Allgemein > Funktionen)? */
+    public static function isModuleActive(): bool
+    {
+        return (bool) self::getConfig('maintenance_active', 1);
+    }
+
     /**
      * Prüft, ob Frontend-Zugriff erlaubt ist oder gesperrt werden soll
      */
     public static function checkFrontend(): void
     {
         try {
+            if (!self::isModuleActive()) {
+                return;
+            }
             self::applySchedule();
             if (!self::getConfig('frontend_active', false)) {
                 return;
@@ -406,11 +503,13 @@ class Upkeep
             }
 
             if (self::hasValidSessionFlag()) {
+                self::showBypassNotice();
                 return;
             }
 
             if (self::isBypassParamValid()) {
                 self::authorizeSession(self::bypassSessionToken());
+                self::showBypassNotice();
                 return;
             }
 
@@ -421,6 +520,7 @@ class Upkeep
             }
 
             if (self::isIpAllowed() || self::isPasswordValid() || self::isUserAllowed()) {
+                self::showBypassNotice();
                 return;
             }
 
@@ -437,20 +537,63 @@ class Upkeep
     }
 
     /**
+     * Wer trotz Wartung auf die Website kommt (Login, IP, Passwort, Link), sieht einen kleinen Hinweis,
+     * damit die Sperre nicht vergessen wird. Ohne Skript, schließbar, abschaltbar (frontend_bypass_notice).
+     */
+    private static function showBypassNotice(): void
+    {
+        if (!self::getConfig('frontend_bypass_notice', 1) || '' !== rex_request('rex-api-call', 'string', '')) {
+            return;
+        }
+        rex_extension::register('OUTPUT_FILTER', static function (rex_extension_point $ep) {
+            $html = (string) $ep->getSubject();
+            if (!str_contains($html, '</body>')) {
+                return $html;
+            }
+            $nonce = rex_response::getNonce();
+            $bar = '<style nonce="' . rex_escape($nonce) . '">'
+                . '#upkeep-bypass-close{position:absolute;opacity:0;pointer-events:none}'
+                . '#upkeep-bypass-close:checked+.upkeep-bypass{display:none}'
+                . '.upkeep-bypass{position:fixed;left:12px;bottom:12px;z-index:2147483000;max-width:calc(100vw - 24px);display:flex;gap:10px;align-items:center;'
+                . 'padding:8px 12px;border-radius:8px;background:#c33534;color:#fff;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}'
+                . '.upkeep-bypass label{margin:0;cursor:pointer;font-size:18px;line-height:1;opacity:.85}'
+                . '</style>'
+                . '<input type="checkbox" id="upkeep-bypass-close" aria-hidden="true" tabindex="-1">'
+                . '<div class="upkeep-bypass" role="status"><span>' . rex_escape(rex_i18n::rawMsg('upkeep_frontend_bypass_notice')) . '</span>'
+                . '<label for="upkeep-bypass-close" title="' . rex_escape(rex_i18n::rawMsg('upkeep_backend_notice_close')) . '">&times;</label></div>';
+            $pos = strripos($html, '</body>');
+            return substr($html, 0, $pos) . $bar . substr($html, $pos);
+        }, rex_extension::LATE);
+    }
+
+    /**
      * Pfade, die per Extension Point UPKEEP_ALLOWED_PATHS freigegeben sind.
      * Vergleich nur mit dem Pfad (ohne Query), Präfix-Vergleich, relativ zur Installation.
      */
     private static function isAllowedPath(): bool
     {
-        $allowedPathsList = rex_extension::registerPoint(new rex_extension_point('UPKEEP_ALLOWED_PATHS', []));
-        if (!is_array($allowedPathsList) || $allowedPathsList === []) {
-            return false;
-        }
-
         $path = rawurldecode((string) (parse_url(rex_server('REQUEST_URI', 'string', '/'), PHP_URL_PATH) ?? '/'));
         if (str_contains($path, '..')) {
             return false;
         }
+
+        // Im Backend gewählte Artikel (z. B. Impressum, Datenschutz): genauer Vergleich mit ihrer Adresse
+        foreach (self::allowedArticleUrls() as $url) {
+            if (rtrim($url['path'], '/') === rtrim($path, '/')
+                && (null === $url['host'] || strcasecmp($url['host'], (string) rex_server('HTTP_HOST', 'string', '')) === 0)) {
+                return true;
+            }
+        }
+
+        $configured = preg_split('/\R/', (string) self::getConfig('allowed_paths', '')) ?: [];
+        /** @var mixed $fromExtensions Rückgabe fremder Extensions, daher geprüft */
+        $fromExtensions = rex_extension::registerPoint(new rex_extension_point('UPKEEP_ALLOWED_PATHS', []));
+        /** @var list<mixed> $allowedPathsList */
+        $allowedPathsList = array_merge(is_array($fromExtensions) ? array_values($fromExtensions) : [], $configured);
+        if ($allowedPathsList === []) {
+            return false;
+        }
+
         $base = rtrim((string) (parse_url(rex_url::frontend(), PHP_URL_PATH) ?? '/'), '/');
         $relative = ($base !== '' && str_starts_with($path, $base . '/')) ? substr($path, strlen($base)) : $path;
 
@@ -466,6 +609,171 @@ class Upkeep
         return false;
     }
 
+    /** Felder der Gestaltung, die je Domain abweichen dürfen */
+    public const PAGE_DESIGN_KEYS = ['page_logo', 'page_primary_color', 'page_bg_color', 'page_bg_image', 'page_contact'];
+
+    /** Bereiche, die eine Domain abweichend von allen Domains einstellen kann */
+    public const DOMAIN_BLOCKS = ['texts', 'design', 'http', 'password'];
+
+    /**
+     * Abweichende Einstellungen je YRewrite-Domain, nach Domain-ID (bleibt beim Umbenennen erhalten).
+     * Je Domain: 'own' (Liste der eigenen Bereiche) und deren Werte: 'texts' (Sprache => title/message),
+     * 'design' (PAGE_DESIGN_KEYS), 'http' (http_status_code, retry_after, silent_mode), 'password_hash'.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function domainSettings(): array
+    {
+        $raw = json_decode((string) self::getConfig('maintenance_domains', '{}'), true);
+        $result = [];
+        foreach (is_array($raw) ? $raw : [] as $id => $values) {
+            if ((int) $id > 0 && is_array($values)) {
+                $values['own'] = array_values(array_intersect(self::DOMAIN_BLOCKS, (array) ($values['own'] ?? [])));
+                $result[(int) $id] = $values;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Eigener Bereich der aktuellen Domain, falls sie ihn abweichend eingestellt hat, sonst null.
+     *
+     * @return array<string, mixed>|string|null
+     */
+    private static function currentDomainBlock(string $block): array|string|null
+    {
+        static $id = null;
+        if (null === $id) {
+            $id = rex_addon::get('yrewrite')->isAvailable() ? (int) rex_yrewrite::getCurrentDomain()?->getId() : 0;
+        }
+        $settings = self::domainSettings()[$id] ?? null;
+        if (null === $settings || !in_array($block, $settings['own'], true)) {
+            return null;
+        }
+        return 'password' === $block ? (string) ($settings['password_hash'] ?? '') : (array) ($settings[$block] ?? []);
+    }
+
+    /**
+     * Gestaltung der Wartungsseite für die aktuelle Domain: gemeinsame Werte, überschrieben von denen der Domain.
+     *
+     * @return array<string, string>
+     */
+    public static function pageDesign(): array
+    {
+        $design = [];
+        foreach (self::PAGE_DESIGN_KEYS as $key) {
+            $design[$key] = (string) self::getConfig($key, '');
+        }
+        $own = self::currentDomainBlock('design');
+        foreach (is_array($own) ? $own : [] as $key => $value) {
+            if (in_array($key, self::PAGE_DESIGN_KEYS, true) && '' !== trim((string) $value)) {
+                $design[$key] = (string) $value;
+            }
+        }
+        return $design;
+    }
+
+    /**
+     * Texte der aktuellen Domain je Sprache (nur gefüllte Felder), z. B. ['de' => ['title' => …, 'message' => …]].
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function domainTexts(): array
+    {
+        $own = self::currentDomainBlock('texts');
+        return is_array($own) ? array_filter(array_map(static fn ($t) => array_filter(array_map('strval', (array) $t), static fn (string $v) => '' !== trim($v)), $own)) : [];
+    }
+
+    /**
+     * Antwort an Suchmaschinen für die aktuelle Domain.
+     *
+     * @return array{code: int, retry_after: int, silent: bool}
+     */
+    public static function httpSettings(): array
+    {
+        $http = [
+            'code' => (int) self::getConfig('http_status_code', 503),
+            'retry_after' => (int) self::getConfig('retry_after', 0),
+            'silent' => (bool) self::getConfig('silent_mode', false),
+        ];
+        $own = self::currentDomainBlock('http');
+        if (is_array($own)) {
+            $http = [
+                'code' => (int) ($own['http_status_code'] ?? $http['code']),
+                'retry_after' => (int) ($own['retry_after'] ?? $http['retry_after']),
+                'silent' => (bool) ($own['silent_mode'] ?? $http['silent']),
+            ];
+        }
+        if ($http['code'] < 200 || $http['code'] > 599) {
+            $http['code'] = 503;
+        }
+        return $http;
+    }
+
+    /** Passwort-Hash der Wartungsseite: eigenes Passwort der aktuellen Domain, sonst das gemeinsame */
+    private static function frontendPasswordHash(): string
+    {
+        $own = self::currentDomainBlock('password');
+        return is_string($own) ? $own : (string) self::getConfig('frontend_password_hash', '');
+    }
+
+    /** @return list<int> IDs der Artikel, die während der Wartung erreichbar bleiben */
+    public static function allowedArticleIds(): array
+    {
+        $ids = array_map('intval', explode(',', (string) self::getConfig('allowed_articles', '')));
+        return array_values(array_unique(array_filter($ids, static fn (int $id) => $id > 0)));
+    }
+
+    /**
+     * Adressen der freigegebenen Artikel in allen Sprachen.
+     *
+     * @return list<array{path: string, host: ?string}>
+     */
+    private static function allowedArticleUrls(): array
+    {
+        $urls = [];
+        foreach (self::allowedArticleIds() as $id) {
+            foreach (rex_clang::getAllIds(true) as $clangId) {
+                $article = rex_article::get($id, $clangId);
+                if (!$article instanceof rex_article || !$article->isOnline()) {
+                    continue;
+                }
+                $url = $article->getUrl();
+                $urls[] = [
+                    'path' => rawurldecode((string) (parse_url($url, PHP_URL_PATH) ?? '/')),
+                    'host' => parse_url($url, PHP_URL_HOST) ?: null,
+                ];
+            }
+        }
+        return $urls;
+    }
+
+    /**
+     * Links auf die freigegebenen Artikel für die Wartungsseite (aktuelle Sprache, aktuelle Domain).
+     *
+     * @return list<array{name: string, url: string}>
+     */
+    public static function allowedArticleLinks(): array
+    {
+        $clangId = rex_clang::getCurrentId();
+        $currentDomain = rex_addon::get('yrewrite')->isAvailable() ? rex_yrewrite::getCurrentDomain()?->getName() : null;
+        $links = [];
+        foreach (self::allowedArticleIds() as $id) {
+            $article = rex_article::get($id, $clangId) ?? rex_article::get($id);
+            if (!$article instanceof rex_article || !$article->isOnline()) {
+                continue;
+            }
+            if (null !== $currentDomain && 'default' !== $currentDomain) {
+                $domain = rex_yrewrite::getDomainByArticleId($id, $article->getClangId());
+                if (null !== $domain && 'default' !== $domain->getName() && $domain->getName() !== $currentDomain) {
+                    continue;
+                }
+            }
+            $links[] = ['name' => $article->getName(), 'url' => $article->getUrl()];
+        }
+        return $links;
+    }
+
     /**
      * Präfix-Vergleich nur an Pfadgrenzen: /media erlaubt /media und /media/…, aber nicht /media-x.
      */
@@ -477,20 +785,26 @@ class Upkeep
         return $path === $prefix || str_starts_with($path, $prefix . '/');
     }
 
-    private static function sendMaintenancePage(): never
+    /**
+     * Vorschau der Wartungsseite für das Backend (Status 200, mit Hinweis „Vorschau“), auch wenn die Wartung aus ist.
+     */
+    public static function previewMaintenancePage(): never
     {
-        $httpStatusCode = (int) self::getConfig('http_status_code', rex_response::HTTP_SERVICE_UNAVAILABLE);
-        if ($httpStatusCode < 200 || $httpStatusCode > 599) {
-            $httpStatusCode = 503;
-        }
+        self::sendMaintenancePage(true);
+    }
+
+    private static function sendMaintenancePage(bool $preview = false): never
+    {
+        $http = self::httpSettings();
+        $httpStatusCode = $preview ? 200 : $http['code'];
 
         rex_response::cleanOutputBuffers();
         if (!headers_sent()) {
             http_response_code($httpStatusCode);
             // Geplantes Ende: Suchmaschinen und Clients genau bis dahin vertrösten
             $end = self::getSchedule()['end'];
-            $retryAfter = $end > time() ? $end - time() : (int) self::getConfig('retry_after', 0);
-            if ($retryAfter > 0) {
+            $retryAfter = $end > time() ? $end - time() : $http['retry_after'];
+            if ($retryAfter > 0 && !$preview) {
                 header('Retry-After: ' . $retryAfter);
             }
             header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -500,11 +814,12 @@ class Upkeep
             header('Content-Type: text/html; charset=utf-8');
         }
 
-        if ((bool) self::getConfig('silent_mode', false)) {
+        if ($http['silent'] && !$preview) {
             exit;
         }
 
         $fragment = new rex_fragment();
+        $fragment->setVar('preview', $preview, false);
         echo $fragment->parse('upkeep/frontend.php');
         exit;
     }
@@ -532,6 +847,10 @@ class Upkeep
      */
     public static function checkBackend(): void
     {
+        if (!self::isModuleActive()) {
+            return;
+        }
+        self::applySchedule();
         if (!self::getConfig('backend_active', false)) {
             return;
         }
@@ -566,29 +885,70 @@ class Upkeep
         exit;
     }
 
+    /**
+     * Eigener Text der Backend-Meldung (Einstellungen > Wartung), sonst der Standardtext.
+     */
+    public static function getBackendMessage(): string
+    {
+        $text = trim((string) self::getConfig('backend_message', ''));
+        return '' !== $text ? $text : rex_i18n::rawMsg('upkeep_backend_maintenance_message');
+    }
+
+    /**
+     * Hinweisbalken im Backend (schließbar): Admins sehen eine laufende Backend-Sperre,
+     * alle sehen eine geplante Backend-Wartung. null = kein Hinweis.
+     *
+     * @return array{type: 'active'|'planned', text: string, key: string}|null
+     */
+    public static function getBackendNotice(): ?array
+    {
+        if (!self::isModuleActive()) {
+            return null;
+        }
+        $schedule = self::getSchedule('backend');
+        $format = static fn (int $ts): string => date('d.m.Y H:i', $ts);
+        $message = trim((string) self::getConfig('backend_message', ''));
+        if (self::getConfig('backend_active', false)) {
+            $text = rex_i18n::rawMsg('upkeep_backend_notice_active')
+                . ($schedule['end'] > 0 ? ' ' . rex_i18n::rawMsg('upkeep_backend_notice_until', $format($schedule['end'])) : '');
+            $type = 'active';
+        } elseif ($schedule['start'] > time()) {
+            $text = rex_i18n::rawMsg('upkeep_backend_notice_planned', $format($schedule['start']))
+                . ($schedule['end'] > 0 ? ' ' . rex_i18n::rawMsg('upkeep_backend_notice_until', $format($schedule['end'])) : '')
+                . ('' !== $message ? ' ' . $message : '');
+            $type = 'planned';
+        } else {
+            return null;
+        }
+        return ['type' => $type, 'text' => $text, 'key' => substr(md5($type . '|' . $text), 0, 12)];
+    }
+
     // ------------------------------------------------------------------
     // Zeitplan für die Website-Wartung
     // ------------------------------------------------------------------
 
     /**
-     * Geplanter Beginn und geplantes Ende der Website-Wartung (Unix-Zeit, 0 = nicht gesetzt).
+     * Geplanter Beginn und geplantes Ende der Wartung (Unix-Zeit, 0 = nicht gesetzt).
      *
+     * @param 'frontend'|'backend' $area
      * @return array{start: int, end: int}
      */
-    public static function getSchedule(): array
+    public static function getSchedule(string $area = 'frontend'): array
     {
+        [$startKey, $endKey] = self::scheduleKeys($area);
         return [
-            'start' => max(0, (int) self::getConfig('maintenance_start_at', 0)),
-            'end' => max(0, (int) self::getConfig('maintenance_end_at', 0)),
+            'start' => max(0, (int) self::getConfig($startKey, 0)),
+            'end' => max(0, (int) self::getConfig($endKey, 0)),
         ];
     }
 
     /**
      * Setzt den Zeitplan. Ein Beginn in der Vergangenheit schaltet sofort ein.
      *
+     * @param 'frontend'|'backend' $area
      * @return string|null Fehlercode (end_past, end_before_start) oder null
      */
-    public static function setSchedule(int $start, int $end, string $source = 'backend'): ?string
+    public static function setSchedule(int $start, int $end, string $source = 'backend', string $area = 'frontend'): ?string
     {
         $now = time();
         if ($end > 0 && $end <= $now) {
@@ -597,24 +957,39 @@ class Upkeep
         if ($start > 0 && $end > 0 && $end <= $start) {
             return 'end_before_start';
         }
+        [$startKey, $endKey] = self::scheduleKeys($area);
         $addon = self::getAddon();
-        $addon->setConfig('maintenance_start_at', max(0, $start));
-        $addon->setConfig('maintenance_end_at', max(0, $end));
+        $addon->setConfig($startKey, max(0, $start));
+        $addon->setConfig($endKey, max(0, $end));
         self::applySchedule($source);
         return null;
     }
 
+    /** @return array{0: string, 1: string} Konfigurationsschlüssel für Beginn und Ende */
+    private static function scheduleKeys(string $area): array
+    {
+        return 'backend' === $area
+            ? ['maintenance_backend_start_at', 'maintenance_backend_end_at']
+            : ['maintenance_start_at', 'maintenance_end_at'];
+    }
+
     /**
-     * Schaltet die Website-Wartung nach Zeitplan ein bzw. aus. Läuft bei jeder Frontend-Anfrage
-     * (zwei Konfigurationswerte, kein Datenbankzugriff), bis ein Zeitpunkt erreicht ist.
+     * Schaltet Website- und Backend-Wartung nach Zeitplan ein bzw. aus. Läuft bei jeder Anfrage
+     * (vier Konfigurationswerte, kein Datenbankzugriff), bis ein Zeitpunkt erreicht ist.
      */
     public static function applySchedule(string $source = 'schedule'): void
     {
-        $schedule = self::getSchedule();
         $now = time();
-        $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
-        $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
-        if (!$startDue && !$endDue) {
+        $due = static function () use ($now): bool {
+            foreach (['frontend', 'backend'] as $area) {
+                $schedule = self::getSchedule($area);
+                if (($schedule['start'] > 0 && $schedule['start'] <= $now) || ($schedule['end'] > 0 && $schedule['end'] <= $now)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (!$due()) {
             return;
         }
 
@@ -632,22 +1007,25 @@ class Upkeep
             // Stand anderer Anfragen übernehmen; eigene, noch offene Änderungen vorher sichern
             rex_config::save();
             rex_config::refresh();
-            $schedule = self::getSchedule();
-            $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
-            $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
             $addon = self::getAddon();
 
-            if ($startDue) {
-                $addon->setConfig('maintenance_start_at', 0);
-                // Zeitfenster schon ganz vorbei (keine Anfrage dazwischen): nicht mehr einschalten
-                if (!$endDue) {
-                    self::setMaintenance('frontend', true, $source);
+            foreach (['frontend', 'backend'] as $area) {
+                $schedule = self::getSchedule($area);
+                [$startKey, $endKey] = self::scheduleKeys($area);
+                $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
+                $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
+                if ($startDue) {
+                    $addon->setConfig($startKey, 0);
+                    // Zeitfenster schon ganz vorbei (keine Anfrage dazwischen): nicht mehr einschalten
+                    if (!$endDue) {
+                        self::setMaintenance($area, true, $source);
+                    }
                 }
-            }
-            if ($endDue) {
-                $addon->setConfig('maintenance_end_at', 0);
-                if (!$startDue) {
-                    self::setMaintenance('frontend', false, $source);
+                if ($endDue) {
+                    $addon->setConfig($endKey, 0);
+                    if (!$startDue) {
+                        self::setMaintenance($area, false, $source);
+                    }
                 }
             }
             rex_config::save();
@@ -704,8 +1082,8 @@ class Upkeep
             }
             $addon->setConfig($key, $active ? 1 : 0);
             // Website-Wartung beendet: ein noch offenes geplantes Ende ist erledigt
-            if ('frontend' === $area && !$active && 'schedule' !== $source) {
-                $addon->setConfig('maintenance_end_at', 0);
+            if (in_array($area, ['frontend', 'backend'], true) && !$active && 'schedule' !== $source) {
+                $addon->setConfig(self::scheduleKeys($area)[1], 0);
             }
         }
 

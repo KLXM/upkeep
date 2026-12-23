@@ -214,16 +214,22 @@ final class Ui
         $visible = (array) \rex::getProperty('upkeep_maintenance_nav', []);
         $current = (string) \rex_be_controller::getCurrentPagePart(3);
         $addon = rex_addon::get('upkeep');
-        $schedule = Upkeep::getSchedule();
+        $planned = array_filter(['frontend' => Upkeep::getSchedule('frontend'), 'backend' => Upkeep::getSchedule('backend')], static fn (array $p) => $p['start'] > 0 || $p['end'] > 0);
+        $next = null;
+        foreach ($planned as $p) {
+            $ts = $p['start'] > 0 ? $p['start'] : $p['end'];
+            $next = null === $next || $ts < $next[0] ? [$ts, $p['start'] > 0] : $next;
+        }
         $ips = array_filter(array_map('trim', preg_split('/[\r\n,]+/', (string) $addon->getConfig('allowed_ips', '')) ?: []));
         $access = count($ips) + (int) Upkeep::hasFrontendPassword() + (int) (bool) $addon->getConfig('bypass_logged_in', true) + (int) (bool) $addon->getConfig('allow_bypass_param', false);
         // Schlüssel => [Icon, Farbe, Zustand (null = kein Punkt), Kurztext]
         $items = [
             'status' => ['fa-power-off', 'red', (bool) $addon->getConfig('frontend_active', false) || (bool) $addon->getConfig('backend_active', false), self::maintenanceStateText()],
             'domains' => ['fa-sitemap', 'blue', null, self::domainScopeText()],
-            'schedule' => ['fa-clock-o', 'teal', $schedule['start'] > 0 || $schedule['end'] > 0, $schedule['start'] > 0
-                ? \rex_i18n::rawMsg('upkeep_maint_nav_schedule_from', date('d.m. H:i', $schedule['start']))
-                : ($schedule['end'] > 0 ? \rex_i18n::rawMsg('upkeep_maint_nav_schedule_until', date('d.m. H:i', $schedule['end'])) : \rex_i18n::rawMsg('upkeep_maint_nav_schedule_none'))],
+            'schedule' => ['fa-clock-o', 'teal', null !== $next, null === $next
+                ? \rex_i18n::rawMsg('upkeep_maint_nav_schedule_none')
+                : \rex_i18n::rawMsg($next[1] ? 'upkeep_maint_nav_schedule_from' : 'upkeep_maint_nav_schedule_until', date('d.m. H:i', $next[0]))],
+            'page' => ['fa-paint-brush', 'purple', null, \rex_i18n::rawMsg('upkeep_maint_nav_page_text', (string) $addon->getConfig('http_status_code', '503'))],
             'access' => ['fa-key', 'green', null, \rex_i18n::rawMsg('upkeep_maint_nav_access_count', (string) $access)],
             '-' => null,
             'redirects' => ['fa-share', 'indigo', (bool) $addon->getConfig('domain_mapping_active', false), ''],
@@ -254,7 +260,7 @@ final class Ui
     /** Kopf eines Wartungsabschnitts (wie bei den Einstellungen): Icon, Titel, Beschreibung */
     public static function maintenanceHead(string $key): string
     {
-        $icons = ['status' => ['fa-power-off', 'red'], 'domains' => ['fa-sitemap', 'blue'], 'schedule' => ['fa-clock-o', 'teal'], 'access' => ['fa-key', 'green']];
+        $icons = ['status' => ['fa-power-off', 'red'], 'domains' => ['fa-sitemap', 'blue'], 'schedule' => ['fa-clock-o', 'teal'], 'page' => ['fa-paint-brush', 'purple'], 'access' => ['fa-key', 'green']];
         [$icon, $color] = $icons[$key] ?? ['fa-wrench', 'gray'];
         return '<div class="upk-settings-head">' . self::icon($icon, $color)
             . '<div><h2>' . rex_escape(\rex_i18n::rawMsg('upkeep_nav_maintenance_' . $key)) . '</h2><p>' . rex_escape(\rex_i18n::rawMsg('upkeep_maint_' . $key . '_desc')) . '</p></div></div>';
@@ -280,5 +286,31 @@ final class Ui
         return null === $locked
             ? \rex_i18n::rawMsg('upkeep_maint_domains_scope_all', (string) count($domains))
             : \rex_i18n::rawMsg('upkeep_maint_domains_scope_some', (string) count($locked), (string) count($domains));
+    }
+
+    /** Schließbarer Hinweisbalken im Backend (Schließen merkt sich die Sitzung des Browsers, assets/js/backend-notice.js) */
+    public static function backendNotice(array $notice): string
+    {
+        $icon = 'active' === $notice['type'] ? 'fa-lock' : 'fa-clock-o';
+        return '<div class="alert alert-danger upk-backend-notice" role="status" data-upk-notice="' . rex_escape($notice['key']) . '">'
+            . '<button type="button" class="close" data-upk-notice-close aria-label="' . rex_escape(\rex_i18n::rawMsg('upkeep_backend_notice_close')) . '"><span aria-hidden="true">&times;</span></button>'
+            . '<i class="rex-icon fa ' . $icon . '" aria-hidden="true"></i> ' . rex_escape($notice['text']) . '</div>';
+    }
+
+    /**
+     * Umgehungs-Links je Domain mit Kopier-Knopf.
+     *
+     * @param array<string, string> $links Domain-Name => Link
+     */
+    public static function bypassLinkList(array $links): string
+    {
+        $html = '<div class="upk-link-list">';
+        foreach ($links as $name => $url) {
+            $html .= '<div class="upk-link-item"><span class="upk-link-name">' . rex_escape($name) . '</span>'
+                . '<input class="form-control upk-mono" type="text" readonly value="' . rex_escape($url) . '" aria-label="' . rex_escape($name) . '">'
+                . '<clipboard-copy value="' . rex_escape($url) . '" class="btn btn-default btn-xs"><i class="rex-icon fa fa-clone" aria-hidden="true"></i> '
+                . rex_escape(\rex_i18n::rawMsg('upkeep_copy')) . '</clipboard-copy></div>';
+        }
+        return $html . '</div>';
     }
 }

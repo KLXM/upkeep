@@ -45,6 +45,17 @@ if (rex::isBackend()) {
     rex_backend_login::createUser();
     if (rex::getUser()) {
         Upkeep::checkBackend();
+        // Hinweisbalken: laufende Backend-Sperre (Admins) oder geplante Backend-Wartung (alle), schließbar
+        rex_view::addJsFile($addon->getAssetsUrl('js/backend-notice.js'));
+        rex_extension::register('PAGE_TITLE_SHOWN', static function (rex_extension_point $ep) use ($safe) {
+            $html = (string) $ep->getSubject();
+            $safe(static function () use (&$html) {
+                if (null !== ($notice = Upkeep::getBackendNotice())) {
+                    $html = KLXM\Upkeep\Ui::backendNotice($notice) . $html;
+                }
+            });
+            return $html;
+        });
     }
 }
 
@@ -60,6 +71,10 @@ rex_extension::register('PACKAGES_INCLUDED', static function () use ($addon, $sa
     }
 
     rex_view::addCssFile($addon->getAssetsUrl('css/upkeep.css'));
+    // Umbenannte Domains behalten ihre Auswahl für die Website-Wartung
+    if (rex::getUser()) {
+        $safe(static fn () => Upkeep::syncDomainNames());
+    }
     if ('upkeep' === rex_be_controller::getCurrentPagePart(1)) {
         rex_view::addCssFile($addon->getAssetsUrl('css/storage.css'));
         if ('protection' === rex_be_controller::getCurrentPagePart(2) && 'stats' === rex_be_controller::getCurrentPagePart(3)) {
@@ -74,10 +89,10 @@ rex_extension::register('PACKAGES_INCLUDED', static function () use ($addon, $sa
     $page = $addon->getProperty('page');
     if (is_array($page) && isset($page['title'])) {
         $marks = [];
-        if ($addon->getConfig('frontend_active', false)) {
+        if ($addon->getConfig('frontend_active', false) && Upkeep::isModuleActive()) {
             $marks[] = '<span class="upkeep-nav-indicator" title="' . rex_escape(rex_i18n::rawMsg('upkeep_indicator_frontend')) . '">F</span>';
         }
-        if ($addon->getConfig('backend_active', false)) {
+        if ($addon->getConfig('backend_active', false) && Upkeep::isModuleActive()) {
             $marks[] = '<span class="upkeep-nav-indicator" title="' . rex_escape(rex_i18n::rawMsg('upkeep_indicator_backend')) . '">B</span>';
         }
         if ($marks) {
@@ -138,7 +153,7 @@ if (rex::isBackend()) {
 }
 
 // Hinweis für Admins, die als Redakteur angemeldet sind, während das Backend gesperrt ist (einmal pro Sitzung)
-if (rex::isBackend() && $addon->getConfig('backend_active', false)) {
+if (rex::isBackend() && $addon->getConfig('backend_active', false) && Upkeep::isModuleActive()) {
     rex_extension::register('OUTPUT_FILTER', static function (rex_extension_point $ep) {
         $impersonator = rex::getImpersonator();
         $user = rex::getUser();
