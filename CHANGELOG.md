@@ -23,7 +23,7 @@
 - Konsole: `upkeep:mode status` zeigt Stand, Zeitplan und Domains; `upkeep:mode domains all` bzw. `upkeep:mode domains a.de,b.de` legt fest, für welche Domains die Website-Wartung gilt. `upkeep:mode backend|frontend off` verwirft auch einen geplanten Beginn.
 - Wartung: **Erreichbare Seiten.** Unter Einstellungen > Wartung > *Erreichbare Seiten* lassen sich Artikel aus der Struktur wählen (z. B. Impressum und Datenschutz), die während der Wartung erreichbar bleiben; die Wartungsseite verlinkt sie (nur die der aktuellen Domain). Dazu freie Pfade, etwa `/media/` für Bilder über den Media Manager. Der Extension Point `UPKEEP_ALLOWED_PATHS` gilt weiter.
 - Wartungsseite: **Countdown** bis zum geplanten Ende (abschaltbar).
-- Wartungsseite: **Gestaltung im Backend:** Logo, Akzentfarbe, Hintergrundfarbe und Hintergrundbild aus dem Medienpool, ohne das Fragment zu überschreiben.
+- Wartungsseite: **Gestaltung im Backend:** Logo, Akzentfarbe, Hintergrundfarbe und Hintergrundbild aus dem Medienpool, ohne das Fragment zu überschreiben. Bei mehreren Domains lassen sich Logo, Farben, Hintergrund und Kontakt unter *Wartung > Domains* je Domain abweichend einstellen; leere Felder übernehmen die gemeinsamen Werte. Gespeichert wird je YRewrite-ID, eine Umbenennung ändert also nichts.
 - Wartungsseite: **Kontakt für Besucher**; E-Mail-Adressen und Telefonnummern werden verlinkt.
 
 ### Update

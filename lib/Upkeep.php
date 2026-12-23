@@ -587,6 +587,44 @@ class Upkeep
         return false;
     }
 
+    /** Felder der Wartungsseite, die je Domain abweichen dürfen */
+    public const PAGE_DESIGN_KEYS = ['page_logo', 'page_primary_color', 'page_bg_color', 'page_bg_image', 'page_contact'];
+
+    /**
+     * Abweichende Gestaltung je YRewrite-Domain, nach Domain-ID (bleibt beim Umbenennen erhalten).
+     *
+     * @return array<int, array<string, string>>
+     */
+    public static function domainDesigns(): array
+    {
+        $raw = json_decode((string) self::getConfig('domain_design', '{}'), true);
+        $designs = [];
+        foreach (is_array($raw) ? $raw : [] as $id => $values) {
+            if ((int) $id > 0 && is_array($values)) {
+                $designs[(int) $id] = array_filter(array_intersect_key(array_map('strval', $values), array_flip(self::PAGE_DESIGN_KEYS)), static fn (string $v) => '' !== trim($v));
+            }
+        }
+        return array_filter($designs);
+    }
+
+    /**
+     * Gestaltung der Wartungsseite für die aktuelle Domain: gemeinsame Werte, überschrieben von denen der Domain.
+     *
+     * @return array<string, string>
+     */
+    public static function pageDesign(): array
+    {
+        $design = [];
+        foreach (self::PAGE_DESIGN_KEYS as $key) {
+            $design[$key] = (string) self::getConfig($key, '');
+        }
+        if (rex_addon::get('yrewrite')->isAvailable()) {
+            $id = (int) rex_yrewrite::getCurrentDomain()?->getId();
+            $design = array_merge($design, self::domainDesigns()[$id] ?? []);
+        }
+        return $design;
+    }
+
     /** @return list<int> IDs der Artikel, die während der Wartung erreichbar bleiben */
     public static function allowedArticleIds(): array
     {

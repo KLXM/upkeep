@@ -121,20 +121,21 @@ if ($backAt > time()) {
 }
 
 // Gestaltung, Kontakt und erreichbare Seiten
-$mediaUrl = static function (string $key) use ($addon): string {
-    $file = (string) $addon->getConfig($key, '');
-    return '' !== $file && null !== rex_media::get($file) ? rex_url::media($file) : '';
+$design = Upkeep::pageDesign();
+$mediaUrl = static function (string $key) use ($design): string {
+    $file = $design[$key] ?? '';
+    return '' !== $file && null !== rex_media::get($file) && is_file(rex_path::media($file)) ? rex_url::media($file) : '';
 };
 $logoUrl = $mediaUrl('page_logo');
 $bgImageUrl = $mediaUrl('page_bg_image');
-$color = static function (string $key) use ($addon): string {
-    $value = (string) $addon->getConfig($key, '');
+$color = static function (string $key) use ($design): string {
+    $value = $design[$key] ?? '';
     return preg_match('/^#[0-9a-f]{6}$/i', $value) ? $value : '';
 };
 $primaryColor = $color('page_primary_color');
 $bgColor = $color('page_bg_color');
 $showCountdown = $backAt > time() && (bool) $addon->getConfig('page_countdown', 1);
-$contactLines = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $addon->getConfig('page_contact', '')) ?: [])));
+$contactLines = array_values(array_filter(array_map('trim', preg_split('/\R/', $design['page_contact'] ?? '') ?: [])));
 $contactHtml = array_map(static function (string $line): string {
     if (filter_var($line, FILTER_VALIDATE_EMAIL)) {
         return '<a href="mailto:' . rex_escape($line) . '">' . rex_escape($line) . '</a>';

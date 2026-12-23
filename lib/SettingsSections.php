@@ -66,7 +66,7 @@ final class SettingsSections
                     ['title' => 'upkeep_set_group_backend', 'fields' => [
                         ['key' => 'backend_message', 'type' => 'textarea', 'default' => ''],
                     ]],
-                    ['title' => 'upkeep_set_group_design', 'fields' => [
+                    ['title' => 'upkeep_set_group_design', 'note' => 'upkeep_set_group_design_note', 'fields' => [
                         ['key' => 'page_logo', 'type' => 'media', 'default' => '', 'validate' => 'media', 'widgetId' => 72],
                         ['key' => 'page_primary_color', 'type' => 'color', 'default' => '', 'validate' => 'color', 'placeholder' => '#5b98d7'],
                         ['key' => 'page_bg_color', 'type' => 'color', 'default' => '', 'validate' => 'color', 'placeholder' => '#f8f8f8'],
