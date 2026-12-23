@@ -48,7 +48,9 @@ Bei Backend-Wartung können sich nur Admins anmelden. Alle anderen Benutzer sehe
 
 ## Domains
 
-Mit YRewrite sperren Sie unter Wartung > Domains einzelne Domains oder alle auf einmal. Für gesperrte Domains gelten dieselben Zugangsregeln wie für das Frontend.
+Die Website-Wartung gilt standardmäßig für alle YRewrite-Domains. Gibt es mehrere, können Sie unter Wartung > Domains stattdessen *Nur ausgewählte Domains* sperren; die übrigen bleiben erreichbar. Ist dort keine Domain angehakt oder gibt es nur eine Domain, gilt die Wartung für alle. Eine eingeschaltete Wartung sperrt also nie nichts. Für gesperrte Domains gelten dieselben Zugangsregeln wie für das Frontend.
+
+Die Seitenleiste unter *Wartung* zeigt den Stand auf einen Blick, z. B. „alle 2 Domains“ oder „1 von 3 Domains“.
 
 ## Pfade freigeben
 
