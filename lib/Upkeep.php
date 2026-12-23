@@ -52,7 +52,11 @@ class Upkeep
     public static function getAddon(): rex_addon
     {
         if (self::$addon === null) {
-            self::$addon = rex_addon::get('upkeep');
+            $addon = rex_addon::get('upkeep');
+            if (!$addon instanceof rex_addon) {
+                throw new \RuntimeException('AddOn upkeep is not available.');
+            }
+            self::$addon = $addon;
         }
         return self::$addon;
     }
@@ -315,7 +319,7 @@ class Upkeep
             return false;
         }
         $value = rex_session('upkeep_authorized', 'string', '');
-        if (!is_string($value) || $value === '') {
+        if ($value === '') {
             return false;
         }
         if (self::hasFrontendPassword() && hash_equals(self::passwordSessionToken(), $value)) {
@@ -582,8 +586,10 @@ class Upkeep
         }
 
         $configured = preg_split('/\R/', (string) self::getConfig('allowed_paths', '')) ?: [];
-        $allowedPathsList = rex_extension::registerPoint(new rex_extension_point('UPKEEP_ALLOWED_PATHS', []));
-        $allowedPathsList = array_merge(is_array($allowedPathsList) ? $allowedPathsList : [], $configured);
+        /** @var mixed $fromExtensions Rückgabe fremder Extensions, daher geprüft */
+        $fromExtensions = rex_extension::registerPoint(new rex_extension_point('UPKEEP_ALLOWED_PATHS', []));
+        /** @var list<mixed> $allowedPathsList */
+        $allowedPathsList = array_merge(is_array($fromExtensions) ? array_values($fromExtensions) : [], $configured);
         if ($allowedPathsList === []) {
             return false;
         }

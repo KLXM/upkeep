@@ -35,7 +35,7 @@ $csrf = rex_csrf_token::factory('upkeep_settings');
 // Bereiche mit eigener Seite (Wartung) verlinken auf diese Seite
 $url = static fn (string $s) => rex_url::backendPage($sections[$s]['embedded'] ?? 'upkeep/settings', isset($sections[$s]['embedded']) ? [] : ['section' => $s]);
 $label = static fn (string $key) => rex_i18n::rawMsg('upkeep_set_' . $key);
-$help = static function (string $key) use ($addon): string {
+$help = static function (string $key): string {
     $k = 'upkeep_set_' . $key . '_help';
     $text = rex_i18n::rawMsg($k);
     return $text === '[translate:' . $k . ']' ? '' : $text;
@@ -203,15 +203,13 @@ if ('post' === rex_request_method()) {
                     $result = IntrusionPrevention::cleanupExpiredData();
                     $parts = [];
                     foreach ((array) $result as $k => $v) {
-                        if (is_numeric($v)) {
-                            $parts[] = rex_escape((string) $k) . ': ' . (int) $v;
-                        }
+                        $parts[] = rex_escape((string) $k) . ': ' . (int) $v;
                     }
                     $messages[] = rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_set_cleanup_done')) . ($parts ? ' (' . implode(', ', $parts) . ')' : ''));
                     break;
                 case 'geoip_update':
                     @set_time_limit(120);
-                    $ok = method_exists(IntrusionPrevention::class, 'updateGeoDatabase') && IntrusionPrevention::updateGeoDatabase();
+                    $ok = IntrusionPrevention::updateGeoDatabase();
                     $messages[] = $ok ? rex_view::success(rex_escape(rex_i18n::rawMsg('upkeep_ips_geo_update_success'))) : rex_view::error(rex_escape(rex_i18n::rawMsg('upkeep_ips_geo_update_error')));
                     break;
                 case 'mail_cleanup':
@@ -271,7 +269,7 @@ foreach ($order as $key) {
 $sidebar .= '</nav>';
 
 // ---------- Felder rendern ----------
-$renderField = static function (array $field) use ($addon, $label, $help, $section, $url): string {
+$renderField = static function (array $field) use ($addon, $label, $help, $url): string {
     $key = $field['key'];
     $id = 'upk-f-' . $key;
     $type = $field['type'];
@@ -305,7 +303,7 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
             if ('formnames' === ($field['explain'] ?? '')) {
                 // Erklärung: woher der Formularname kommt, wie man ihn setzt oder ein Formular direkt ausnimmt
                 $code = static fn (string $c) => '<code>' . rex_escape($c) . '</code>';
-                $seen = class_exists(\KLXM\Upkeep\FormProtection::class) ? array_keys((array) (\KLXM\Upkeep\FormProtection::getStats(365)['by_form'] ?? [])) : [];
+                $seen = class_exists(\KLXM\Upkeep\FormProtection::class) ? array_keys((array) \KLXM\Upkeep\FormProtection::getStats(365)['by_form']) : [];
                 $html .= '<div class="upk-explain">'
                     . '<p>' . rex_escape(rex_i18n::rawMsg('upkeep_set_exclude_explain_name')) . '</p>'
                     . '<p>' . rex_escape(rex_i18n::rawMsg('upkeep_set_exclude_explain_set')) . '</p>'
@@ -354,7 +352,7 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
             $html = '';
             foreach ($rows as $i => $row) {
                 $isNew = !empty($row['_new']);
-                $f = static function (string $name, string $type = 'text') use ($row, $i, $addon) {
+                $f = static function (string $name, string $type = 'text') use ($row, $i) {
                     $fid = 'upk-lt-' . $i . '-' . $name;
                     $val = (string) ($row[$name] ?? '');
                     $input = 'textarea' === $type
