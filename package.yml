@@ -65,6 +65,11 @@ requires:
 suggests:
     cronjob: '^2.8'
 
+# Nicht unterstützt; für eine sichere Anmeldung die Passkeys des REDAXO-Kerns verwenden.
+conflicts:
+    packages:
+        2factor_auth: '*'
+
 permissions:
     upkeep[]: 'translate:upkeep_perm_base'
     upkeep[maintenance]: 'translate:upkeep_perm_maintenance'

@@ -57,6 +57,9 @@ final class SettingsSections
                         ['key' => 'retry_after', 'type' => 'number', 'default' => 3600, 'min' => 0, 'max' => 604800],
                         ['key' => 'silent_mode', 'type' => 'switch', 'default' => 0],
                     ]],
+                    ['title' => 'upkeep_set_group_backend', 'fields' => [
+                        ['key' => 'backend_message', 'type' => 'textarea', 'default' => ''],
+                    ]],
                     ['title' => 'upkeep_set_group_texts', 'fields' => [
                         ['key' => 'multilanguage_enabled', 'type' => 'switch', 'default' => 1],
                         ['key' => 'multilanguage_default', 'type' => 'text', 'default' => 'de', 'validate' => 'langcode'],

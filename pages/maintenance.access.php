@@ -5,6 +5,7 @@
  */
 
 use KLXM\Upkeep\Ui;
+use KLXM\Upkeep\Upkeep;
 
 $addon = rex_addon::get('upkeep');
 $user = rex::requireUser();
@@ -24,6 +25,10 @@ $foot = $user->isAdmin()
     ? '<a class="btn btn-default" href="' . rex_url::backendPage('upkeep/settings', ['section' => 'maintenance']) . '">' . rex_escape(rex_i18n::rawMsg('upkeep_maint_open_settings')) . '</a>'
     : '';
 
+// Umgehungs-Links je Domain (die Freischaltung gilt je Domain); nur Admins sehen den geheimen Wert
+$links = $user->isAdmin() ? Upkeep::getBypassUrls() : [];
+
 echo Ui::maintenanceHead('access')
     . Ui::group('', $access)
+    . ([] !== $links ? Ui::group(rex_i18n::rawMsg('upkeep_maint_access_links'), [Ui::row(rex_i18n::rawMsg('upkeep_maint_access_links_label'), Ui::bypassLinkList($links), rex_i18n::rawMsg('upkeep_maint_access_links_help'), '', '', true)]) : '')
     . ('' !== $foot ? '<div class="upk-settings-actions">' . $foot . '</div>' : '');

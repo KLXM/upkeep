@@ -9,6 +9,7 @@ use rex_config;
 use rex_dir;
 use rex_extension;
 use rex_extension_point;
+use rex_i18n;
 use rex_fragment;
 use rex_login;
 use rex_logger;
@@ -362,17 +363,53 @@ class Upkeep
     /**
      * Fertiger Umgehungs-Link für die Startseite (oder null, wenn deaktiviert).
      */
-    public static function getBypassUrl(): ?string
+    public static function getBypassUrl(?string $baseUrl = null): ?string
     {
         if (!self::getConfig('allow_bypass_param', 0)) {
             return null;
         }
+        return self::buildBypassUrl($baseUrl ?? rex::getServer());
+    }
+
+    /** Link mit dem geheimen Wert für eine Basisadresse (ohne Prüfung, ob der Link eingeschaltet ist); null ohne Wert */
+    public static function buildBypassUrl(string $baseUrl): ?string
+    {
         $key = (string) self::getConfig('bypass_param_key', 'access');
         $secret = self::getBypassSecret(false);
         if ($key === '' || $secret === '') {
             return null;
         }
-        return rex::getServer() . '?' . rawurlencode($key) . '=' . rawurlencode($secret);
+        $baseUrl = rtrim($baseUrl, '/') . '/';
+        return $baseUrl . '?' . rawurlencode($key) . '=' . rawurlencode($secret);
+    }
+
+    /**
+     * Umgehungs-Links je Domain: Die Freischaltung gilt je Domain (eigene Sitzung), daher braucht jede
+     * gesperrte Domain ihren eigenen Link. Ohne YRewrite bzw. ohne Domains: ein Link für die Installation.
+     *
+     * @param bool $onlyLocked nur Domains, für die die Website-Wartung gilt
+     * @param bool $requireEnabled leer, solange der Link in den Einstellungen ausgeschaltet ist
+     * @return array<string, string> Domain-Name => Link
+     */
+    public static function getBypassUrls(bool $onlyLocked = true, bool $requireEnabled = true): array
+    {
+        if ($requireEnabled && !self::getConfig('allow_bypass_param', 0)) {
+            return [];
+        }
+        $locked = $onlyLocked ? self::lockedDomains() : null;
+        $urls = [];
+        if (rex_addon::get('yrewrite')->isAvailable()) {
+            foreach (rex_yrewrite::getDomains() as $name => $domain) {
+                if ('default' !== $name && (null === $locked || in_array($name, $locked, true))
+                    && null !== ($url = self::buildBypassUrl((string) $domain->getUrl()))) {
+                    $urls[$name] = $url;
+                }
+            }
+        }
+        if ([] === $urls && null !== ($url = self::buildBypassUrl(rex::getServer()))) {
+            $urls[(string) (parse_url(rex::getServer(), PHP_URL_HOST) ?: rex::getServer())] = $url;
+        }
+        return $urls;
     }
 
     /**
@@ -532,6 +569,7 @@ class Upkeep
      */
     public static function checkBackend(): void
     {
+        self::applySchedule();
         if (!self::getConfig('backend_active', false)) {
             return;
         }
@@ -566,29 +604,67 @@ class Upkeep
         exit;
     }
 
+    /**
+     * Eigener Text der Backend-Meldung (Einstellungen > Wartung), sonst der Standardtext.
+     */
+    public static function getBackendMessage(): string
+    {
+        $text = trim((string) self::getConfig('backend_message', ''));
+        return '' !== $text ? $text : rex_i18n::rawMsg('upkeep_backend_maintenance_message');
+    }
+
+    /**
+     * Hinweisbalken im Backend (schließbar): Admins sehen eine laufende Backend-Sperre,
+     * alle sehen eine geplante Backend-Wartung. null = kein Hinweis.
+     *
+     * @return array{type: 'active'|'planned', text: string, key: string}|null
+     */
+    public static function getBackendNotice(): ?array
+    {
+        $schedule = self::getSchedule('backend');
+        $format = static fn (int $ts): string => date('d.m.Y H:i', $ts);
+        $message = trim((string) self::getConfig('backend_message', ''));
+        if (self::getConfig('backend_active', false)) {
+            $text = rex_i18n::rawMsg('upkeep_backend_notice_active')
+                . ($schedule['end'] > 0 ? ' ' . rex_i18n::rawMsg('upkeep_backend_notice_until', $format($schedule['end'])) : '');
+            $type = 'active';
+        } elseif ($schedule['start'] > time()) {
+            $text = rex_i18n::rawMsg('upkeep_backend_notice_planned', $format($schedule['start']))
+                . ($schedule['end'] > 0 ? ' ' . rex_i18n::rawMsg('upkeep_backend_notice_until', $format($schedule['end'])) : '')
+                . ('' !== $message ? ' ' . $message : '');
+            $type = 'planned';
+        } else {
+            return null;
+        }
+        return ['type' => $type, 'text' => $text, 'key' => substr(md5($type . '|' . $text), 0, 12)];
+    }
+
     // ------------------------------------------------------------------
     // Zeitplan für die Website-Wartung
     // ------------------------------------------------------------------
 
     /**
-     * Geplanter Beginn und geplantes Ende der Website-Wartung (Unix-Zeit, 0 = nicht gesetzt).
+     * Geplanter Beginn und geplantes Ende der Wartung (Unix-Zeit, 0 = nicht gesetzt).
      *
+     * @param 'frontend'|'backend' $area
      * @return array{start: int, end: int}
      */
-    public static function getSchedule(): array
+    public static function getSchedule(string $area = 'frontend'): array
     {
+        [$startKey, $endKey] = self::scheduleKeys($area);
         return [
-            'start' => max(0, (int) self::getConfig('maintenance_start_at', 0)),
-            'end' => max(0, (int) self::getConfig('maintenance_end_at', 0)),
+            'start' => max(0, (int) self::getConfig($startKey, 0)),
+            'end' => max(0, (int) self::getConfig($endKey, 0)),
         ];
     }
 
     /**
      * Setzt den Zeitplan. Ein Beginn in der Vergangenheit schaltet sofort ein.
      *
+     * @param 'frontend'|'backend' $area
      * @return string|null Fehlercode (end_past, end_before_start) oder null
      */
-    public static function setSchedule(int $start, int $end, string $source = 'backend'): ?string
+    public static function setSchedule(int $start, int $end, string $source = 'backend', string $area = 'frontend'): ?string
     {
         $now = time();
         if ($end > 0 && $end <= $now) {
@@ -597,24 +673,39 @@ class Upkeep
         if ($start > 0 && $end > 0 && $end <= $start) {
             return 'end_before_start';
         }
+        [$startKey, $endKey] = self::scheduleKeys($area);
         $addon = self::getAddon();
-        $addon->setConfig('maintenance_start_at', max(0, $start));
-        $addon->setConfig('maintenance_end_at', max(0, $end));
+        $addon->setConfig($startKey, max(0, $start));
+        $addon->setConfig($endKey, max(0, $end));
         self::applySchedule($source);
         return null;
     }
 
+    /** @return array{0: string, 1: string} Konfigurationsschlüssel für Beginn und Ende */
+    private static function scheduleKeys(string $area): array
+    {
+        return 'backend' === $area
+            ? ['maintenance_backend_start_at', 'maintenance_backend_end_at']
+            : ['maintenance_start_at', 'maintenance_end_at'];
+    }
+
     /**
-     * Schaltet die Website-Wartung nach Zeitplan ein bzw. aus. Läuft bei jeder Frontend-Anfrage
-     * (zwei Konfigurationswerte, kein Datenbankzugriff), bis ein Zeitpunkt erreicht ist.
+     * Schaltet Website- und Backend-Wartung nach Zeitplan ein bzw. aus. Läuft bei jeder Anfrage
+     * (vier Konfigurationswerte, kein Datenbankzugriff), bis ein Zeitpunkt erreicht ist.
      */
     public static function applySchedule(string $source = 'schedule'): void
     {
-        $schedule = self::getSchedule();
         $now = time();
-        $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
-        $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
-        if (!$startDue && !$endDue) {
+        $due = static function () use ($now): bool {
+            foreach (['frontend', 'backend'] as $area) {
+                $schedule = self::getSchedule($area);
+                if (($schedule['start'] > 0 && $schedule['start'] <= $now) || ($schedule['end'] > 0 && $schedule['end'] <= $now)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (!$due()) {
             return;
         }
 
@@ -632,22 +723,25 @@ class Upkeep
             // Stand anderer Anfragen übernehmen; eigene, noch offene Änderungen vorher sichern
             rex_config::save();
             rex_config::refresh();
-            $schedule = self::getSchedule();
-            $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
-            $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
             $addon = self::getAddon();
 
-            if ($startDue) {
-                $addon->setConfig('maintenance_start_at', 0);
-                // Zeitfenster schon ganz vorbei (keine Anfrage dazwischen): nicht mehr einschalten
-                if (!$endDue) {
-                    self::setMaintenance('frontend', true, $source);
+            foreach (['frontend', 'backend'] as $area) {
+                $schedule = self::getSchedule($area);
+                [$startKey, $endKey] = self::scheduleKeys($area);
+                $startDue = $schedule['start'] > 0 && $schedule['start'] <= $now;
+                $endDue = $schedule['end'] > 0 && $schedule['end'] <= $now;
+                if ($startDue) {
+                    $addon->setConfig($startKey, 0);
+                    // Zeitfenster schon ganz vorbei (keine Anfrage dazwischen): nicht mehr einschalten
+                    if (!$endDue) {
+                        self::setMaintenance($area, true, $source);
+                    }
                 }
-            }
-            if ($endDue) {
-                $addon->setConfig('maintenance_end_at', 0);
-                if (!$startDue) {
-                    self::setMaintenance('frontend', false, $source);
+                if ($endDue) {
+                    $addon->setConfig($endKey, 0);
+                    if (!$startDue) {
+                        self::setMaintenance($area, false, $source);
+                    }
                 }
             }
             rex_config::save();
@@ -704,8 +798,8 @@ class Upkeep
             }
             $addon->setConfig($key, $active ? 1 : 0);
             // Website-Wartung beendet: ein noch offenes geplantes Ende ist erledigt
-            if ('frontend' === $area && !$active && 'schedule' !== $source) {
-                $addon->setConfig('maintenance_end_at', 0);
+            if (in_array($area, ['frontend', 'backend'], true) && !$active && 'schedule' !== $source) {
+                $addon->setConfig(self::scheduleKeys($area)[1], 0);
             }
         }
 

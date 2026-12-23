@@ -45,6 +45,17 @@ if (rex::isBackend()) {
     rex_backend_login::createUser();
     if (rex::getUser()) {
         Upkeep::checkBackend();
+        // Hinweisbalken: laufende Backend-Sperre (Admins) oder geplante Backend-Wartung (alle), schließbar
+        rex_view::addJsFile($addon->getAssetsUrl('js/backend-notice.js'));
+        rex_extension::register('PAGE_TITLE_SHOWN', static function (rex_extension_point $ep) use ($safe) {
+            $html = (string) $ep->getSubject();
+            $safe(static function () use (&$html) {
+                if (null !== ($notice = Upkeep::getBackendNotice())) {
+                    $html = KLXM\Upkeep\Ui::backendNotice($notice) . $html;
+                }
+            });
+            return $html;
+        });
     }
 }
 

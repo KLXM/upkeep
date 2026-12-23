@@ -10,12 +10,19 @@
 - Wartung > Domains: Auswahl **„Alle Domains“ (Standard)** oder **„Nur ausgewählte Domains“** mit Häkchen. Bei nur einer Domain gibt es nichts auszuwählen, die Seite sagt das. Wer „Nur ausgewählte“ ohne Häkchen speichert, bekommt einen Hinweis; es gelten dann alle Domains.
 - Wartung > Status: Bei mehreren Domains steht am Schalter *Website*, wofür er gilt („Gilt für: alle 2 Domains“).
 - Zeitplan und Zugang (bisher unten auf der Status-Seite) sind eigene Abschnitte.
+- **2factor_auth wird nicht unterstützt** (`conflicts` in der package.yml). Für eine sichere Anmeldung die Passkeys des REDAXO-Kerns verwenden.
+
+### Neu
+- Wartung: **Zeitplan auch für das Backend.** Unter *Wartung > Zeitplan* lässt sich neben der Website auch das Backend zu einem Zeitpunkt sperren und wieder freigeben (nur Admins). Konsole: `upkeep:mode backend on --from … --until …`; API: `set_backend` mit `until`, der Status liefert `backend_start_at` und `backend_end_at`.
+- Wartung: **Text der Backend-Meldung pflegbar** (Einstellungen > Wartung > Backend-Meldung). Redakteure sehen ihn auf der Sperrseite, dazu das geplante Ende.
+- Wartung: **Hinweisbalken im Backend, schließbar.** Eine geplante Backend-Wartung kündigt ein Balken für alle Benutzer an, mit Zeitraum und Text der Backend-Meldung. Admins sehen während einer Backend-Sperre einen Hinweis darauf. Geschlossen bleibt der Balken für die Sitzung des Browsers; ändert sich der Inhalt, erscheint er wieder.
+- Wartung: **Umgehungs-Link je Domain.** Die Freischaltung gilt je Domain. *Wartung > Zugang* und die Einstellungen zeigen deshalb für jede Domain den passenden Link mit Kopier-Knopf; bisher gab es nur den Link der Hauptdomain.
 
 ### Update
 - War die Website-Wartung eingeschaltet, aber wegen fehlender Domain-Auswahl wirkungslos, schaltet das Update sie aus. Die Website bleibt damit so erreichbar wie vorher, statt nach dem Update unerwartet gesperrt zu sein. Ein Eintrag im System-Log nennt den Grund.
 
 ### Rückwärtskompatibel
-Ja. Einstellungen (`all_domains_locked`, `domain_status`), API und Konsole bleiben unverändert. Die Adresse `upkeep/maintenance/domains` gilt weiter.
+Ja, außer bei Installationen mit 2factor_auth (siehe oben). Einstellungen (`all_domains_locked`, `domain_status`), API und Konsole bleiben kompatibel. Die Adresse `upkeep/maintenance/domains` gilt weiter.
 
 ## 3.8.0-beta2 (2026-12-09)
 

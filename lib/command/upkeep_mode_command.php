@@ -27,8 +27,8 @@ class rex_upkeep_mode_command extends rex_console_command
                 InputArgument::REQUIRED,
                 'Status: "on" oder "off"'
             )
-            ->addOption('from', null, InputOption::VALUE_REQUIRED, 'Nur frontend on: Wartung erst ab diesem Zeitpunkt (z. B. "2026-12-24 18:00" oder "+1 hour")')
-            ->addOption('until', null, InputOption::VALUE_REQUIRED, 'Nur frontend on: Wartung endet automatisch (z. B. "2026-12-24 22:00" oder "+2 hours")');
+            ->addOption('from', null, InputOption::VALUE_REQUIRED, 'Nur bei "on": Wartung erst ab diesem Zeitpunkt (z. B. "2026-12-24 18:00" oder "+1 hour")')
+            ->addOption('until', null, InputOption::VALUE_REQUIRED, 'Nur bei "on": Wartung endet automatisch (z. B. "2026-12-24 22:00" oder "+2 hours")');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -54,8 +54,8 @@ class rex_upkeep_mode_command extends rex_console_command
         $from = $input->getOption('from');
         $until = $input->getOption('until');
         if (null !== $from || null !== $until) {
-            if ('frontend' !== $target || 'on' !== $state) {
-                $io->error('--from und --until gibt es nur für "frontend on".');
+            if ('on' !== $state) {
+                $io->error('--from und --until gibt es nur zusammen mit "on".');
                 return Command::INVALID;
             }
             $start = null !== $from ? strtotime((string) $from) : 0;
@@ -70,16 +70,17 @@ class rex_upkeep_mode_command extends rex_console_command
             }
             // Ohne --from sofort einschalten
             if (0 === $start) {
-                Upkeep::setMaintenance('frontend', true, 'console');
+                Upkeep::setMaintenance($target, true, 'console');
             }
-            $error = Upkeep::setSchedule((int) $start, (int) $end, 'console');
+            $error = Upkeep::setSchedule((int) $start, (int) $end, 'console', $target);
             if (null !== $error) {
                 $io->error('end_past' === $error ? 'Das Ende liegt in der Vergangenheit.' : 'Das Ende liegt vor dem Beginn.');
                 return Command::INVALID;
             }
-            $schedule = Upkeep::getSchedule();
+            $schedule = Upkeep::getSchedule($target);
             $io->success(sprintf(
-                'Wartung der Website: %s, Ende: %s.',
+                'Wartung %s: %s, Ende: %s.',
+                'backend' === $target ? 'des Backends' : 'der Website',
                 $schedule['start'] > 0 ? 'beginnt ' . date('d.m.Y H:i', $schedule['start']) : 'aktiv',
                 $schedule['end'] > 0 ? date('d.m.Y H:i', $schedule['end']) : 'offen'
             ));

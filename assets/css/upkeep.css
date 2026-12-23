@@ -558,3 +558,13 @@ details.upk-group[open] > summary { border-bottom: 1px solid var(--upk-sep); }
 .upk-domain-scope:has(input[name="domain_scope"][value="all"]:checked) .upk-domain-list { display: none; }
 .upk-sidebar a > span:not(.upk-state) { display: flex; flex-direction: column; min-width: 0; }
 .upk-sidebar a small { font-size: 11px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Umgehungs-Links je Domain */
+.upk-link-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.upk-link-item { display: grid; grid-template-columns: minmax(8em, 14em) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.upk-link-name { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 767px) { .upk-link-item { grid-template-columns: 1fr; } }
+
+/* Hinweisbalken im Backend */
+.upk-backend-notice { display: flex; gap: 8px; align-items: baseline; }
+.upk-backend-notice .close { order: 2; margin-left: auto; }

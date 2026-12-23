@@ -301,10 +301,15 @@ $renderField = static function (array $field) use ($addon, $label, $help, $secti
         case 'secret':
             $secret = (string) $addon->getConfig($key, '');
             $display = $secret;
-            if (!empty($field['bypassLink']) && '' !== $secret) {
-                $display = rtrim((string) rex::getServer(), '/') . '/?' . rawurlencode((string) $addon->getConfig('bypass_param_key', 'access')) . '=' . rawurlencode($secret);
+            $links = !empty($field['bypassLink']) && '' !== $secret ? \KLXM\Upkeep\Upkeep::getBypassUrls(false, false) : [];
+            if (1 === count($links)) {
+                $display = (string) reset($links);
             }
             $control = '<input class="form-control upk-mono" type="text" readonly id="' . $id . '" value="' . rex_escape($display) . '" placeholder="' . rex_escape(rex_i18n::rawMsg('upkeep_set_secret_empty')) . '">';
+            // Mehrere Domains: ein Link je Domain (die Freischaltung gilt je Domain)
+            if (count($links) > 1) {
+                $control = Ui::bypassLinkList($links);
+            }
             return Ui::row($label($key), $control, $help($key), $id, '', true)
                 . '<div class="upk-row"><div class="upk-row-label"></div><div class="upk-row-control">'
                 . '<button type="submit" form="upk-action-' . rex_escape($field['action']) . '" class="btn btn-default btn-xs" data-confirm="' . rex_escape(rex_i18n::rawMsg('upkeep_set_secret_regenerate_confirm')) . '">'
